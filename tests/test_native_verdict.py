@@ -151,3 +151,34 @@ def test_report_replacement_preserves_previous_json_if_serialization_fails(tmp_p
     assert list(tmp_path.glob('report.json.*.tmp')) == []
     write_report(report, {'passed': True})
     assert json.loads(report.read_text()) == {'passed': True}
+
+
+@pytest.mark.parametrize('roles', [('reference-single', 'generated-single'), ('reference', 'reference-repeat')])
+@pytest.mark.parametrize('case', ['directory-alias', 'duplicate-run-id', 'distinct-identical'])
+def test_reuse_requires_five_distinct_runs(synthetic_runs, case, roles):
+    import json
+    from audit.native_run_manifest import MANIFEST
+    runner, args, _, work, report = synthetic_runs
+    assert runner.main(args) == 0
+    left, right = roles
+    reference, generated = work/'runs'/left, work/'runs'/right
+    if case == 'directory-alias':
+        generated.rename(work/('saved-' + right))
+        try:
+            generated.symlink_to(reference, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            pytest.skip('Directory symlinks unavailable: ' + str(exc))
+    elif case == 'duplicate-run-id':
+        path = generated/MANIFEST
+        data = json.loads(path.read_text())
+        data['run_id'] = json.loads((reference/MANIFEST).read_text())['run_id']
+        path.write_text(json.dumps(data))
+    before = (generated/MANIFEST).read_bytes()
+    assert runner.main(args + ['--reuse-runs']) == (0 if case == 'distinct-identical' else 1)
+    assert (generated/MANIFEST).read_bytes() == before
+    result = json.loads(report.read_text())
+    if case == 'distinct-identical':
+        assert result['passed'] and result['provenance_verified']
+    else:
+        assert result['passed'] is False and result['provenance_verified'] is False
+        assert left in result['error'] and right in result['error']

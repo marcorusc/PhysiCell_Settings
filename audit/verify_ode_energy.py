@@ -278,14 +278,26 @@ def verify(args):
                                        python=platform.python_version(), platform=platform.platform()), ROOT)
     summaries = {}
     manifests = {}
+    run_directories = {}
+    run_ids = {}
     for name, xml in configurations.items():
         run = work / 'runs' / name
+        resolved = run.resolve()
+        if resolved in run_directories:
+            raise ValueError('Run roles ' + run_directories[resolved] + ' and ' + name +
+                             ' share the same resolved directory: ' + str(resolved))
+        run_directories[resolved] = name
         if not args.reuse_runs:
             prepare_and_run(source, executable, sdk_lib, run, xml, identity)
         if semantic(ET.parse(run / 'config/PhysiCell_settings.xml').getroot()) != semantic(ET.fromstring(xml)):
             raise ValueError('Run settings changed: ' + name)
         check_run_assets(assets, run)
         manifests[name] = validate_manifest(run, identity, int(ET.fromstring(xml).findtext('./parallel/omp_num_threads')))
+        run_id = manifests[name]['run_id']
+        if run_id in run_ids:
+            raise ValueError('Run roles ' + run_ids[run_id] + ' and ' + name +
+                             ' share execution run_id: ' + run_id)
+        run_ids[run_id] = name
         summaries[name] = run_summary(run)
         if manifests[name]['completion'] != summaries[name]:
             raise ValueError('Run completion summary changed: ' + name)
