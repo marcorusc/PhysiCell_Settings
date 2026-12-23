@@ -98,7 +98,25 @@ class AuditRegressions(unittest.TestCase):
 
 
 
+    def test_A06_preserve_external_microenvironment_files(self):
+        cfg = self.config()
+        root = ET.fromstring(cfg.generate_xml())
+        options = root.find("./microenvironment_setup/options")
+        for tag in ("initial_condition", "dirichlet_nodes"):
+            options.find(tag).set("enabled", "true")
+            options.find(tag + "/filename").text = "./config/" + tag + "_custom.mat"
+        loaded = PhysiCellConfig.from_xml_string(ET.tostring(root, encoding="unicode"))
+        actual = ET.fromstring(loaded.generate_xml()).find("./microenvironment_setup/options")
+        for tag in ("initial_condition", "dirichlet_nodes"):
+            with self.subTest(tag=tag):
+                self.assertEqual(actual.find(tag).attrib, options.find(tag).attrib)
+                self.assertEqual(actual.findtext(tag + "/filename"), options.findtext(tag + "/filename"))
 
+    def test_A07_preserve_zero_diffusion(self):
+        cfg = self.config()
+        cfg.substrates.add_substrate("immobile", diffusion_coefficient=0)
+        loaded = self.roundtrip(cfg)
+        self.assertEqual(loaded.substrates.get_substrates()["immobile"]["diffusion_coefficient"], 0)
 
     def test_A08_failed_load_keeps_existing_state(self):
         for failure in ("missing_file", "malformed_xml"):
@@ -124,7 +142,21 @@ class AuditRegressions(unittest.TestCase):
 
 
 
+    def test_A12_substrate_ids_stay_unique_after_removal(self):
+        cfg = self.config()
+        cfg.substrates.add_substrate("glucose")
+        cfg.substrates.remove_substrate("oxygen")
+        cfg.substrates.add_substrate("lactate")
+        ids = [data["id"] for data in cfg.substrates.get_substrates().values()]
+        self.assertEqual(len(ids), len(set(ids)))
 
+    def test_A12_removed_substrates_leave_no_secretion_references(self):
+        cfg = self.config()
+        cfg.substrates.remove_substrate("oxygen")
+        cfg.substrates.add_substrate("glucose")
+        root = ET.fromstring(cfg.generate_xml())
+        refs = {elem.get("name") for elem in root.findall(".//secretion/substrate")}
+        self.assertLessEqual(refs, set(cfg.substrates.get_substrates()))
 
 
 

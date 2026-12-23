@@ -14,6 +14,18 @@ class SubstrateModule(BaseModule):
         self.substrates = {}
         self.track_internalized_substrates = False
         self.calculate_gradients = True
+        self.file_options = {
+            'initial_condition': {'type': 'matlab', 'enabled': False, 'filename': './config/initial.mat'},
+            'dirichlet_nodes': {'type': 'matlab', 'enabled': False, 'filename': './config/dirichlet.mat'},
+        }
+
+    def set_initial_condition_file(self, filename: str, file_type: str = 'matlab', enabled: bool = True) -> None:
+        """Configure a file supplying the initial microenvironment."""
+        self.file_options['initial_condition'] = dict(type=file_type, enabled=enabled, filename=str(filename))
+
+    def set_dirichlet_nodes_file(self, filename: str, file_type: str = 'matlab', enabled: bool = True) -> None:
+        """Configure a file supplying fixed-concentration nodes."""
+        self.file_options['dirichlet_nodes'] = dict(type=file_type, enabled=enabled, filename=str(filename))
     
     def set_track_internalized_substrates(self, enabled: bool) -> None:
         """Set whether to track internalized substrates in each agent."""
@@ -28,7 +40,7 @@ class SubstrateModule(BaseModule):
                      dirichlet_enabled: bool = False,
                      dirichlet_value: float = 0.0,
                      units: str = "dimensionless",
-                     initial_units: str = "mmHg") -> None:
+                     initial_units: str = "mmHg", dirichlet_units: Optional[str] = None) -> None:
         """Create a new diffusive substrate entry.
 
         Parameters
@@ -45,11 +57,15 @@ class SubstrateModule(BaseModule):
             Global Dirichlet condition settings.
         units, initial_units:
             Units for the concentration fields.
+        dirichlet_units:
+            Boundary concentration units; defaults to ``initial_units``.
         """
         self._validate_non_negative_number(diffusion_coefficient, "diffusion_coefficient")
         self._validate_non_negative_number(decay_rate, "decay_rate")
         
-        substrate_id = len(self.substrates)
+        substrate_id = self.substrates.get(name, {}).get('id')
+        if substrate_id is None:
+            substrate_id = max((data['id'] for data in self.substrates.values()), default=-1) + 1
         
         self.substrates[name] = {
             'id': substrate_id,
@@ -60,6 +76,7 @@ class SubstrateModule(BaseModule):
             'dirichlet_value': dirichlet_value,
             'units': units,
             'initial_units': initial_units,
+            'dirichlet_units': dirichlet_units if dirichlet_units is not None else initial_units,
             'dirichlet_options': {
                 'xmin': {'enabled': False, 'value': ""},
                 'xmax': {'enabled': False, 'value': ""},
@@ -86,9 +103,38 @@ class SubstrateModule(BaseModule):
         }
     
     def remove_substrate(self, name: str) -> None:
-        """Remove a substrate from the configuration."""
-        if name in self.substrates:
-            del self.substrates[name]
+        """Remove a substrate, rejecting active model dependencies."""
+        if name not in self.substrates:
+            return
+        for cell_name, cell in self._config.cell_types.cell_types.items():
+            phenotype = cell['phenotype']
+            motility = phenotype['motility']
+            basic = motility.get('chemotaxis', {})
+            advanced = motility.get('advanced_chemotaxis', {})
+            intracellular = phenotype.get('intracellular', {})
+            maps = intracellular.get('maps', [])
+            raw = intracellular.get('raw_xml')
+            if raw is not None:
+                maps = [element.attrib for element in raw.findall('map')]
+            inputs = intracellular.get('mapping', {}).get('inputs', [])
+            if ((basic.get('enabled') and basic.get('substrate') == name)
+                    or (advanced.get('enabled') and name in advanced.get('chemotactic_sensitivities', {}))
+                    or any(item.get('PC_substrate') == name for item in maps)
+                    or any(item.get('physicell_name') in (name, 'intracellular ' + name) for item in inputs)):
+                raise ValueError(f"Substrate '{name}' is referenced by cell '{cell_name}'")
+        behaviors = {name + suffix for suffix in (' secretion', ' uptake', ' export', ' secretion target')}
+        for rule in self._config.cell_rules.rules:
+            if rule['signal'] in (name, 'intracellular ' + name, name + ' gradient') or rule['behavior'] in behaviors:
+                raise ValueError(f"Substrate '{name}' is referenced by a cell rule")
+        del self.substrates[name]
+        for cell in self._config.cell_types.cell_types.values():
+            phenotype = cell['phenotype']
+            phenotype['secretion'].pop(name, None)
+            motility = phenotype['motility']
+            motility.get('advanced_chemotaxis', {}).get('chemotactic_sensitivities', {}).pop(name, None)
+            basic = motility.get('chemotaxis', {})
+            if basic.get('substrate') == name:
+                basic['substrate'] = next(iter(self.substrates), 'substrate')
     
     def add_to_xml(self, parent: ET.Element) -> None:
         """Add substrates configuration to XML."""
@@ -109,7 +155,7 @@ class SubstrateModule(BaseModule):
             except (ValueError, TypeError):
                 diff_val = 0
             
-            if diff_val > 0:
+            if diff_val >= 0:
                 diff_elem = self._create_element(physical_elem, "diffusion_coefficient", 
                                                substrate['diffusion_coefficient'])
                 diff_elem.set("units", "micron^2/min")
@@ -127,7 +173,7 @@ class SubstrateModule(BaseModule):
             # Dirichlet boundary conditions
             boundary_elem = self._create_element(variable_elem, "Dirichlet_boundary_condition", 
                                                substrate['dirichlet_value'])
-            boundary_elem.set("units", substrate['initial_units'])
+            boundary_elem.set("units", substrate.get('dirichlet_units', substrate['initial_units']))
             boundary_elem.set("enabled", "true" if substrate['dirichlet_enabled'] else "false")
             
             # Dirichlet options (boundary-specific settings)
@@ -145,19 +191,13 @@ class SubstrateModule(BaseModule):
         self._create_element(options_elem, "track_internalized_substrates_in_each_agent", 
                            "true" if self.track_internalized_substrates else "false")
         
-        # Initial condition files (matlab format support)
-        initial_cond_elem = self._create_element(options_elem, "initial_condition")
-        initial_cond_elem.set("type", "matlab")
-        initial_cond_elem.set("enabled", "false")
-        self._create_element(initial_cond_elem, "filename", "./config/initial.mat")
-        
-        # Dirichlet nodes files
-        dirichlet_nodes_elem = self._create_element(options_elem, "dirichlet_nodes")
-        dirichlet_nodes_elem.set("type", "matlab") 
-        dirichlet_nodes_elem.set("enabled", "false")
-        self._create_element(dirichlet_nodes_elem, "filename", "./config/dirichlet.mat")
+        for tag, data in self.file_options.items():
+            element = self._create_element(options_elem, tag)
+            element.set('type', data['type'])
+            element.set('enabled', str(data['enabled']).lower())
+            self._create_element(element, 'filename', data['filename'])
     
-    def load_from_xml(self, xml_element: Optional[ET.Element]) -> None:
+    def load_from_xml(self, xml_element: Optional[ET.Element], merge: bool = False) -> None:
         """Load substrate configuration from XML element.
         
         Args:
@@ -168,17 +208,34 @@ class SubstrateModule(BaseModule):
             return
             
         # Clear existing substrates
-        self.substrates = {}
+        if not merge:
+            self.substrates = {}
         
         # Parse substrate variables
         variables = xml_element.findall('variable')
+        names = [variable.get('name') for variable in variables]
+        if not all(names) or len(names) != len(set(names)):
+            raise ValueError('Substrates must have unique nonempty names')
+        reserved = {data['id'] for name, data in self.substrates.items() if name not in names}
+        reserved.update(int(variable.get('ID')) for variable in variables if variable.get('ID') is not None)
         for var in variables:
             name = var.get('name')
             if not name:
                 continue
                 
-            units = var.get('units', 'dimensionless')
-            substrate_id = int(var.get('ID', 0))
+            previous = self.substrates.get(name, {})
+            units = var.get('units', previous.get('units', 'dimensionless'))
+            if var.get('ID') is not None:
+                substrate_id = int(var.get('ID'))
+            elif previous:
+                substrate_id = previous['id']
+            else:
+                substrate_id = 0
+                while substrate_id in reserved:
+                    substrate_id += 1
+            if substrate_id < 0:
+                raise ValueError('Substrate IDs must be non-negative')
+            reserved.add(substrate_id)
             
             # Initialize substrate with defaults
             substrate_data = {
@@ -199,6 +256,9 @@ class SubstrateModule(BaseModule):
                     'zmax': {'enabled': False, 'value': 0.0}
                 }
             }
+            if previous:
+                substrate_data = deepcopy(previous)
+                substrate_data.update(id=substrate_id, units=units)
             
             # Parse physical parameters
             physical_params = var.find('physical_parameter_set')
@@ -224,6 +284,7 @@ class SubstrateModule(BaseModule):
             if dirichlet_elem is not None:
                 if dirichlet_elem.text:
                     substrate_data['dirichlet_value'] = float(dirichlet_elem.text)
+                substrate_data['dirichlet_units'] = dirichlet_elem.get('units', substrate_data['initial_units'])
                 # Check if enabled
                 enabled_attr = dirichlet_elem.get('enabled', 'false').lower()
                 substrate_data['dirichlet_enabled'] = enabled_attr in ('true', '1', 'yes')
@@ -244,10 +305,20 @@ class SubstrateModule(BaseModule):
             
             # Store substrate
             self.substrates[name] = substrate_data
+
+        ids = [data['id'] for data in self.substrates.values()]
+        if len(ids) != len(set(ids)):
+            raise ValueError('Substrate IDs must be unique')
         
         # Parse microenvironment options
         options = xml_element.find('options')
         if options is not None:
+            for tag, data in self.file_options.items():
+                element = options.find(tag)
+                if element is not None:
+                    data['type'] = element.get('type', data['type'])
+                    data['enabled'] = self._safe_get_attrib(element, 'enabled', data['enabled'], bool)
+                    data['filename'] = self._safe_get_text(element, 'filename', data['filename'])
             calc_elem = options.find('calculate_gradients')
             if calc_elem is not None and calc_elem.text:
                 self.calculate_gradients = calc_elem.text.strip().lower() in ('true', '1', 'yes')
