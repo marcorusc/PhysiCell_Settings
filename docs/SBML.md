@@ -177,3 +177,16 @@ loss of mappings, mutations and initial values. Existing callers that intended
 to discard the old model should pass that flag; use settings/mapping methods
 when editing the existing model instead. Inherited template initialization is
 unchanged.
+
+### Independent RoadRunner models
+
+The native RoadRunner addon clones the default cell's mappings and overlays
+child targets. `replace=True` replaces Python state; it cannot clear a cloned
+native mapping by omitting it from XML. Export rejects a child missing a target
+that its emitted default parent would add, naming both models and the inherited
+token/species. File validation checks these effective mappings against the
+child's SBML asset as well as the stored maps.
+
+For independent models, leave the default cell model-free and attach each model
+to a separate child. Deliberate inheritance and explicit overrides of the same
+target remain supported. Validation and export do not alter stored mappings.

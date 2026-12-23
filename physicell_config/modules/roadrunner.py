@@ -156,7 +156,47 @@ class RoadRunnerModule(BaseModule):
             'extra_xml': extras,
         }
 
-    def add_model_xml(self, parent, model):
+    @classmethod
+    def _map_identity(cls, mapping):
+        keys = [key for key in cls.mapping_keys if key in mapping]
+        return (keys[0], mapping[keys[0]]) if len(keys) == 1 else None
+
+    def _emitted_maps(self, cell_name):
+        """Compute the maps implied by flattened XML and the native default clone."""
+        model = self._model(cell_name)
+        cells = self._config.cell_types.cell_types
+        default = next((name for name, cell in cells.items()
+                        if name == 'default' or cell.get('ID') == 0), None)
+        inherited = cells[default]['phenotype'].get('intracellular', {}) if default is not None else {}
+        if default == cell_name or inherited.get('type') != 'roadrunner':
+            return deepcopy(model['maps']), []
+        maps = deepcopy(inherited.get('maps', []))
+        own = {self._map_identity(item) for item in model['maps']}
+        issues = []
+        for item in maps:
+            identity = self._map_identity(item)
+            if identity is not None and identity not in own:
+                key, target = identity
+                issues.append(
+                    f"RoadRunner cell '{cell_name}' model '{model['sbml_filename']}': emitted XML inherits "
+                    f"{key} '{target}' -> '{item.get('sbml_species', '')}' from default parent '{default}' "
+                    f"model '{inherited.get('sbml_filename', '')}', although it is absent from the stored child maps. "
+                    'Use a model-free default with separate model-bearing children, or explicitly retain/override this target.')
+        for item in model['maps']:
+            identity = self._map_identity(item)
+            index = next((i for i, row in enumerate(maps)
+                          if identity is not None and self._map_identity(row) == identity), None)
+            if index is None:
+                maps.append(deepcopy(item))
+            else:
+                maps[index] = deepcopy(item)
+        return maps, issues
+
+    def add_model_xml(self, parent, model, cell_name=None):
+        if cell_name is not None:
+            _, issues = self._emitted_maps(cell_name)
+            if issues:
+                raise ValueError('; '.join(issues))
         element = ET.SubElement(parent, 'intracellular', model.get('xml_attributes', {'type': 'roadrunner'}))
         self._create_element(element, 'sbml_filename', model['sbml_filename'])
         if model.get('intracellular_dt') is not None:
@@ -183,6 +223,8 @@ class RoadRunnerModule(BaseModule):
                     self._validate_positive_number(model['intracellular_dt'], 'intracellular_dt')
             except ValueError as exc:
                 issues.append(prefix + str(exc))
+            effective_maps, inheritance_issues = self._emitted_maps(cell_name)
+            issues.extend(inheritance_issues)
             seen = set()
             for mapping in model['maps']:
                 issues.extend(prefix + issue for issue in self._mapping_issues(cell_name, mapping))
@@ -195,7 +237,7 @@ class RoadRunnerModule(BaseModule):
                 path = Path(model['sbml_filename'])
                 if not path.is_absolute():
                     path = Path(project_dir or Path.cwd()) / path
-                result = validate_sbml(path, [item.get('sbml_species', '') for item in model['maps']],
+                result = validate_sbml(path, [item.get('sbml_species', '') for item in effective_maps],
                                        check_solver=check_solver)
                 issues.extend(prefix + issue for issue in result.issues)
         return issues

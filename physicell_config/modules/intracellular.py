@@ -23,7 +23,7 @@ class IntracellularModule:
         if backend == 'maboss':
             self._config.physiboss.add_intracellular_xml(parent, cell_name)
         elif backend == 'roadrunner':
-            self._config.roadrunner.add_model_xml(parent, model)
+            self._config.roadrunner.add_model_xml(parent, model, cell_name=cell_name)
         elif 'raw_xml' in model:
             parent.append(deepcopy(model['raw_xml']))
         else:
