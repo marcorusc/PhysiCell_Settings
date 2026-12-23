@@ -1307,6 +1307,12 @@ class CellTypeModule(BaseModule):
                 self.cell_types[name] = deepcopy(self.cell_types[parent_type])
             else:
                 self._create_cell_type_structure(name, None)
+                if 'default' not in order:
+                    phenotype = self.cell_types[name]['phenotype']
+                    for field in ('attack_rates', 'live_phagocytosis_rates', 'fusion_rates'):
+                        phenotype['cell_interactions'][field].pop('default', None)
+                    phenotype['cell_transformations']['transformation_rates'].pop('default', None)
+                    phenotype['mechanics']['cell_adhesion_affinities'].pop('default', None)
             data = self.cell_types[name]
             if implicit_parent and not self._config.options.options.get('legacy_cell_defaults_copy', False):
                 self._reset_implicit_default(data['phenotype'])
@@ -1598,10 +1604,10 @@ class CellTypeModule(BaseModule):
                         pass
         affinities = mechanics_elem.find('cell_adhesion_affinities')
         if affinities is not None:
-            mechanics_data['cell_adhesion_affinities'] = {
+            mechanics_data.setdefault('cell_adhesion_affinities', {}).update({
                 element.get('name'): float(element.text)
                 for element in affinities.findall('cell_adhesion_affinity')
-            }
+            })
         options = mechanics_elem.find('options')
         if options is not None:
             for element in options:
@@ -1645,10 +1651,10 @@ class CellTypeModule(BaseModule):
                     data[field] = self._safe_get_text(advanced, field, False, bool)
             sensitivities = advanced.find('chemotactic_sensitivities')
             if sensitivities is not None:
-                data['chemotactic_sensitivities'] = {
+                data.setdefault('chemotactic_sensitivities', {}).update({
                     element.get('substrate'): float(element.text)
                     for element in sensitivities.findall('chemotactic_sensitivity')
-                }
+                })
     
     def _parse_secretion(self, secretion_data: Dict[str, Any], secretion_elem: ET.Element) -> None:
         """Parse secretion parameters."""
@@ -1682,17 +1688,17 @@ class CellTypeModule(BaseModule):
             if element is not None and element.text:
                 interactions_data.setdefault('legacy_parameters', {})[field] = float(element.text)
         legacy_dead = interactions_elem.find('dead_phagocytosis_rate')
-        if legacy_dead is not None:
+        if legacy_dead is not None or not partial:
             # PhysiCell 1.14.2 initializes all three rates from the old field,
             # then applies any explicit modern overrides. Do not let template
             # zeros override a nonzero imported legacy rate on standard export.
             for field in ('apoptotic_phagocytosis_rate', 'necrotic_phagocytosis_rate',
                           'other_dead_phagocytosis_rate'):
-                interactions_data[field] = float(legacy_dead.text)
-        if interactions_elem.find('damage_rate') is not None and interactions_elem.find('attack_damage_rate') is None:
-            # The released reader ignores legacy cell_interactions/damage_rate;
-            # its unconditional read of absent attack_damage_rate yields zero.
-            interactions_data['attack_damage_rate'] = 0.0
+                interactions_data[field] = float(legacy_dead.text) if legacy_dead is not None else 0.0
+        if not partial:
+            # Native reads these two scalars unconditionally, even when absent.
+            for field in ('attack_damage_rate', 'attack_duration'):
+                interactions_data[field] = 0.0
         # Scalar phagocytosis / attack rates
         scalar_fields = (
             'apoptotic_phagocytosis_rate',
@@ -1720,8 +1726,7 @@ class CellTypeModule(BaseModule):
             container = interactions_elem.find(container_tag)
             if container is None:
                 continue
-            # Reset to empty so template-default entries (e.g. 'default') don't linger
-            interactions_data[container_tag] = {}
+            interactions_data.setdefault(container_tag, {})
             for rate_elem in container.findall(child_tag):
                 target_name = rate_elem.get('name')
                 if target_name and rate_elem.text and rate_elem.text.strip():
@@ -1740,8 +1745,7 @@ class CellTypeModule(BaseModule):
         rates_elem = transformations_elem.find('transformation_rates')
         if rates_elem is None:
             return
-        # Reset to empty so template-default entries (e.g. 'default') don't linger
-        transformations_data['transformation_rates'] = {}
+        transformations_data.setdefault('transformation_rates', {})
         for rate_elem in rates_elem.findall('transformation_rate'):
             target_name = rate_elem.get('name')
             if target_name and rate_elem.text and rate_elem.text.strip():

@@ -103,3 +103,63 @@ def test_partial_secretion_retains_complete_records(child):
     assert again.cell_types.cell_types[name]['phenotype']['secretion'] == row
     if child:
         assert cfg.cell_types.cell_types['A'] == before
+
+
+TARGETS = [
+    ('cell_interactions/attack_rates', 'attack_rate', 'name'),
+    ('cell_interactions/live_phagocytosis_rates', 'phagocytosis_rate', 'name'),
+    ('cell_interactions/fusion_rates', 'fusion_rate', 'name'),
+    ('cell_transformations/transformation_rates', 'transformation_rate', 'name'),
+    ('mechanics/cell_adhesion_affinities', 'cell_adhesion_affinity', 'name'),
+    ('motility/options/advanced_chemotaxis/chemotactic_sensitivities', 'chemotactic_sensitivity', 'substrate'),
+]
+
+
+def named_xml(path, tag, attr, values):
+    node = ET.Element('phenotype')
+    container = node
+    for part in path.split('/'):
+        container = ET.SubElement(container, part)
+    for name, value in values.items():
+        ET.SubElement(container, tag, {attr: name}).text = str(value)
+    return ET.tostring(node, encoding='unicode')
+
+
+@pytest.mark.parametrize('path,tag,attr', TARGETS)
+@pytest.mark.parametrize('child', [False, True])
+def test_named_target_overlay(path, tag, attr, child):
+    targets = ('oxygen', 'signal') if attr == 'substrate' else ('A', 'B')
+    initial = named_xml(path, tag, attr, dict(zip(targets, (0.7, 0.3))))
+    cfg = load_cells('<cell_definition name="A" ID="0">' + initial + '</cell_definition><cell_definition name="B" ID="1"/>')
+    cfg.substrates.add_substrate('signal')
+    name = 'child' if child else 'A'
+    parent = ' parent_type="A"' if child else ''
+    before = copy.deepcopy(cfg.cell_types.cell_types['A'])
+    patch = named_xml(path, tag, attr, {targets[1]: 0})
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="%s"%s>%s</cell_definition></cell_definitions></PhysiCell_settings>' % (name, parent, patch), merge=True)
+    for _ in range(2):
+        xml = cfg.generate_xml()
+        assert cfg.generate_xml() == xml
+        row = ET.fromstring(xml).find(".//cell_definition[@name='%s']/phenotype/%s" % (name, path))
+        rates = {item.get(attr): float(item.text) for item in row.findall(tag)}
+        assert rates[targets[0]] == 0.7
+        assert rates[targets[1]] == 0
+        cfg = PhysiCellConfig.from_xml_string(xml)
+    if child:
+        assert cfg.cell_types.cell_types['A']['phenotype']['volume'] == before['phenotype']['volume']
+        original = ET.fromstring(cfg.generate_xml()).find(".//cell_definition[@name='A']/phenotype/" + path)
+        assert {e.get(attr): float(e.text) for e in original.findall(tag)}[targets[1]] == 0.3
+
+
+@pytest.mark.parametrize('partial', [False, True])
+def test_native_interaction_scalars_vs_partial_edit(partial):
+    original = '<cell_interactions><dead_phagocytosis_rate>2</dead_phagocytosis_rate><attack_damage_rate>3</attack_damage_rate><attack_duration>4</attack_duration></cell_interactions>'
+    cfg = load_cells('<cell_definition name="default" ID="0"/><cell_definition name="parent" ID="1"><phenotype>' + original + '</phenotype></cell_definition>')
+    name = 'parent' if partial else 'child'
+    parent = '' if partial else ' parent_type="parent"'
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="%s"%s><phenotype><cell_interactions><necrotic_phagocytosis_rate>8</necrotic_phagocytosis_rate></cell_interactions></phenotype></cell_definition></cell_definitions></PhysiCell_settings>' % (name, parent), merge=True)
+    rates = cfg.cell_types.cell_types[name]['phenotype']['cell_interactions']
+    assert rates['apoptotic_phagocytosis_rate'] == (2 if partial else 0)
+    assert rates['necrotic_phagocytosis_rate'] == 8
+    assert rates['attack_damage_rate'] == (3 if partial else 0)
+    assert rates['attack_duration'] == (4 if partial else 0)
