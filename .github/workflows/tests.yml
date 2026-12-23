@@ -2,7 +2,7 @@ name: Tests and package checks
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, 'codex/**']
   push:
     branches: [master]
 
