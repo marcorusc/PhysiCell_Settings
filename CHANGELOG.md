@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Fixed
+- Match native default inheritance and omitted-solver behavior; preserve partial
+  secretion and named target edits, reserve retained IDs, and guard dependencies.
+- Merge inherited RoadRunner maps, reject unsafe underscore phenotype tokens,
+  warn about mixed-backend inheritance, and require explicit model replacement.
+- Identify PhysiBoSS layout mappings by both endpoints and bind native reuse to
+  execution-time manifests. Deterministic acceptance uses the one-thread pair.
+- Run legacy-interpreter publication tests on Ubuntu 24.04.
 - Preserve explicit interaction rates targeting `default`, nested motility and
   mechanics options, PhysiBoSS initial values and inheritance, cell IDs and
   inherited phenotype values, external microenvironment files, and zero diffusion.
@@ -45,7 +52,6 @@ All notable changes to the PhysiCell Configuration Builder will be documented in
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
 
 ## [0.6.3] - 2026-10-21
 

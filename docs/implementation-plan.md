@@ -27,7 +27,8 @@ not establish simulation compatibility.
   linked in the audit. MaBoSS retains its own structure.
 - Imported cell definitions resolve inheritance before applying child overrides.
   Export materializes the resolved phenotype; omitted child fields must never
-  silently become template values. IDs stay stable.
+  silently become template values. Full XML imports apply native implicit-default
+  resets and clear omitted solvers. Merge edits preserve omitted values. IDs stay stable.
 - Merge overlays specified fields, merges named collections, and preserves
   unmentioned state. Collection identities are cell/substrate names. Duplicate
   IDs are rejected instead of silently reassigned.
@@ -69,8 +70,10 @@ latest published release.
   in the normal suite and pass, without expected-failure markers.
 - Added broader state/inheritance/merge tests and namespace-aware SBML checks,
   an unmodified pinned PhysiCell ODE settings fixture, and real solver tests.
-- Base suite: 160 tests pass; native-only module skips when the optional solver
-  is absent. With libRoadRunner 2.12.0 on Python 3.13.13: 162 tests pass.
+- External review regressions raise the current base suite to 257 passing tests
+  (one native-only module skipped), or 259 with libRoadRunner 2.12.0; both also
+  pass 43 subtests on Python 3.13.13. The maintenance layer independently passes
+  160 tests; the SBML layer passes 214 base / 216 with the solver.
 - The native numerical check reproduces exponential decay and verifies that
   initial-state export and current simulated-state export remain distinct.
 - Existing exact XML snapshots continue to pass. Strict MkDocs build and local
@@ -78,9 +81,11 @@ latest published release.
   checkout in a clean environment without native dependencies, including the
   console command, XML generation, and SBML file checks.
 - CI now includes optional solver tests, the authoring example, strict docs,
-  and a wheel smoke check outside the checkout. Those remote jobs have not
-  been run for these uncommitted changes. Python 3.8 syntax was checked locally;
-  runtime matrix validation remains with CI.
+  and a wheel smoke check outside the checkout. The original PR heads passed
+  Python 3.8/3.12/3.14 and optional-solver/docs CI. Review-fix CI is recorded
+  separately in the [review resolution](review-resolution-2026-12-23.md).
+  The tag workflow now uses Ubuntu 24.04, with interpreter availability checked
+  for every Python 3.8–3.12 entry; no publication or tag was used for testing.
 - The compiled PhysiCell milestone now has a complete upstream `ode_energy`
   regression: Python constructs all 186 settings elements; two full one-thread
   runs match across all 359 output artifacts after wall-clock normalization,
@@ -88,6 +93,9 @@ latest published release.
   Unchanged ten-thread original repeats vary, so exact trajectory equivalence
   is limited to the deterministic pair. See the
   [recorded result and reproduction protocol](ode-energy-equivalence.md).
+  The original report predates execution-time manifests and has unverified
+  binary provenance; it remains historical. Fresh runs use manifests and
+  schema-v2 reports with strict reuse validation.
 - Added an opt-in native runner and manual CI workflow for that five-run
   protocol. The new workflow has not been executed remotely.
 - Milestone 6 remains for real Studio open/save/reopen, testing any new
