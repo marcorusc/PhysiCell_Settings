@@ -1271,6 +1271,13 @@ class CellTypeModule(BaseModule):
         order = list(self.cell_types) + [name for name in incoming if name not in self.cell_types]
         reserved = {data['ID'] for name, data in self.cell_types.items() if name not in incoming}
         reserved.update(int(element.get('ID')) for element in incoming.values() if element.get('ID') is not None)
+        default_candidates = {name for name, element in incoming.items()
+                              if name == 'default' or element.get('ID') == '0'}
+        default_candidates.update(name for name, data in self.cell_types.items()
+                                  if name not in incoming and (name == 'default' or data['ID'] == 0))
+        if len(default_candidates) > 1:
+            raise ValueError('Ambiguous native default cell: ' + ', '.join(sorted(default_candidates)))
+        default_name = next(iter(default_candidates), None)
         resolving = set()
         resolved = set()
 
@@ -1288,6 +1295,12 @@ class CellTypeModule(BaseModule):
                 elif parent_type not in self.cell_types:
                     raise ValueError(f"Unknown parent cell type '{parent_type}' for '{name}'")
             previous = self.cell_types.get(name) if merge else None
+            implicit_parent = (previous is None and not parent_type and default_name
+                               and name != default_name)
+            if implicit_parent:
+                if default_name in incoming:
+                    resolve(default_name)
+                parent_type = default_name
             if previous is not None:
                 self.cell_types[name] = deepcopy(previous)
             elif parent_type:
@@ -1295,6 +1308,13 @@ class CellTypeModule(BaseModule):
             else:
                 self._create_cell_type_structure(name, None)
             data = self.cell_types[name]
+            if implicit_parent and not self._config.options.options.get('legacy_cell_defaults_copy', False):
+                self._reset_implicit_default(data['phenotype'])
+            if previous is None:
+                # The native reader explicitly clears the cloned solver if omitted.
+                phenotype_node = cell_def.find('phenotype')
+                if phenotype_node is None or phenotype_node.find('intracellular') is None:
+                    data['phenotype'].pop('intracellular', None)
             data.update(name=name, parent_type=parent_type or data.get('parent_type', 'default'))
             if cell_def.get('ID') is not None:
                 cell_id = int(cell_def.get('ID'))
@@ -1311,7 +1331,7 @@ class CellTypeModule(BaseModule):
             # Parse phenotype
             phenotype_elem = cell_def.find('phenotype')
             if phenotype_elem is not None:
-                self._parse_phenotype(name, phenotype_elem)
+                self._parse_phenotype(name, phenotype_elem, partial=previous is not None)
             
             # Parse custom data
             custom_data_elem = cell_def.find('custom_data')
@@ -1338,9 +1358,32 @@ class CellTypeModule(BaseModule):
     def _create_cell_type_structure(self, name: str, parent_type: Optional[str]) -> None:
         """Create the basic cell type data structure."""
         # Use existing add_cell_type method which handles templates and structure
-        self.add_cell_type(name, parent_type or "default", "default")
+        self.add_cell_type(name, parent_type or name, "default")
     
-    def _parse_phenotype(self, cell_name: str, phenotype_elem: ET.Element) -> None:
+    @staticmethod
+    def _reset_implicit_default(phenotype):
+        """PhysiCell 1.14.2 default-copy bugfix, before child overrides."""
+        motility = phenotype['motility']
+        motility['enabled'] = False
+        for mode in ('chemotaxis', 'advanced_chemotaxis'):
+            motility.setdefault(mode, {})['enabled'] = False
+        sensitivities = motility['advanced_chemotaxis'].get('chemotactic_sensitivities', {})
+        for target in sensitivities:
+            sensitivities[target] = 0.0
+        for record in phenotype['secretion'].values():
+            for field in ('secretion_rate', 'secretion_target', 'uptake_rate', 'net_export_rate'):
+                record[field] = 0.0
+        interactions = phenotype['cell_interactions']
+        for field in ('apoptotic_phagocytosis_rate', 'necrotic_phagocytosis_rate', 'other_dead_phagocytosis_rate'):
+            interactions[field] = 0.0
+        interactions['attack_damage_rate'] = 1.0
+        interactions.pop('legacy_parameters', None)
+        for field in ('live_phagocytosis_rates', 'attack_rates', 'fusion_rates'):
+            interactions[field] = dict.fromkeys(interactions.get(field, {}), 0.0)
+        transformations = phenotype['cell_transformations']
+        transformations['transformation_rates'] = dict.fromkeys(transformations.get('transformation_rates', {}), 0.0)
+
+    def _parse_phenotype(self, cell_name: str, phenotype_elem: ET.Element, partial: bool = False) -> None:
         """Parse phenotype section for a cell type."""
         cell_data = self.cell_types[cell_name]
         phenotype = cell_data['phenotype']
@@ -1378,7 +1421,7 @@ class CellTypeModule(BaseModule):
         # Parse cell-cell interactions (phagocytosis, attack, fusion rates)
         interactions_elem = phenotype_elem.find('cell_interactions')
         if interactions_elem is not None:
-            self._parse_cell_interactions(phenotype['cell_interactions'], interactions_elem)
+            self._parse_cell_interactions(phenotype['cell_interactions'], interactions_elem, partial=partial)
 
         # Parse cell transformations (state-transition rates)
         transformations_elem = phenotype_elem.find('cell_transformations')
@@ -1626,7 +1669,7 @@ class CellTypeModule(BaseModule):
                 if substrate_data:  # Only add if we have valid data
                     secretion_data[substrate_name] = substrate_data
 
-    def _parse_cell_interactions(self, interactions_data: Dict[str, Any], interactions_elem: ET.Element) -> None:
+    def _parse_cell_interactions(self, interactions_data: Dict[str, Any], interactions_elem: ET.Element, partial: bool = False) -> None:
         """Parse cell-cell interaction parameters (phagocytosis, attack, fusion).
 
         Reverses ``_add_cell_interactions_xml``. Fields not present in the XML

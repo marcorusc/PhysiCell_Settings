@@ -1,0 +1,80 @@
+"""Regressions verified against the external PR review and native reader."""
+import copy
+import xml.etree.ElementTree as ET
+
+import pytest
+
+from physicell_config import PhysiCellConfig
+from physicell_config.xml_loader import XMLLoadingError
+
+
+def load_cells(definitions, options=''):
+    return PhysiCellConfig.from_xml_string(
+        '<PhysiCell_settings><options>' + options + '</options>'
+        '<microenvironment_setup><variable name="oxygen" ID="0"/></microenvironment_setup>'
+        '<cell_definitions>' + definitions + '</cell_definitions></PhysiCell_settings>')
+
+
+@pytest.mark.parametrize('default_name', ['default', 'base'])
+@pytest.mark.parametrize('legacy', [None, False, True])
+@pytest.mark.parametrize('explicit', [False, True])
+def test_native_default_inheritance(default_name, legacy, explicit):
+    options = '' if legacy is None else '<legacy_cell_defaults_copy>%s</legacy_cell_defaults_copy>' % str(legacy).lower()
+    parent_attr = ' parent_type="%s"' % default_name if explicit else ''
+    cfg = load_cells('''<cell_definition name="child" ID="1"%s/>
+      <cell_definition name="%s" ID="0"><phenotype>
+        <motility><speed>9</speed><options><enabled>true</enabled>
+          <advanced_chemotaxis><enabled>true</enabled><chemotactic_sensitivities>
+            <chemotactic_sensitivity substrate="oxygen">7</chemotactic_sensitivity>
+          </chemotactic_sensitivities></advanced_chemotaxis></options></motility>
+        <secretion><substrate name="oxygen"><secretion_rate>8</secretion_rate>
+          <secretion_target>6</secretion_target><uptake_rate>5</uptake_rate>
+          <net_export_rate>4</net_export_rate></substrate></secretion>
+        <cell_interactions><attack_damage_rate>3</attack_damage_rate>
+          <attack_rates><attack_rate name="child">2</attack_rate></attack_rates></cell_interactions>
+        <cell_transformations><transformation_rates><transformation_rate name="child">1</transformation_rate></transformation_rates></cell_transformations>
+        <intracellular type="maboss"><bnd_filename>a.bnd</bnd_filename><cfg_filename>a.cfg</cfg_filename></intracellular>
+      </phenotype></cell_definition>''' % (parent_attr, default_name), options)
+    parent = cfg.cell_types.cell_types[default_name]['phenotype']
+    child = cfg.cell_types.cell_types['child']['phenotype']
+    retained = explicit or legacy is True
+    assert child['motility']['enabled'] == retained
+    assert child['motility']['speed'] == 9
+    assert child['motility']['advanced_chemotaxis']['chemotactic_sensitivities']['oxygen'] == (7 if retained else 0)
+    assert child['secretion']['oxygen']['secretion_target'] == (6 if retained else 0)
+    assert child['secretion']['oxygen']['uptake_rate'] == (5 if retained else 0)
+    assert child['cell_interactions']['attack_rates']['child'] == (2 if retained else 0)
+    assert child['cell_interactions']['attack_damage_rate'] == (3 if retained else 1)
+    assert child['cell_transformations']['transformation_rates']['child'] == (1 if retained else 0)
+    assert 'intracellular' not in child
+    assert parent['intracellular']['bnd_filename'] == 'a.bnd'
+    assert parent['secretion']['oxygen']['secretion_target'] == 6
+    root = ET.fromstring(cfg.generate_xml())
+    flag = root.find('options/legacy_cell_defaults_copy')
+    assert (flag is None) == (legacy is None)
+    if flag is not None:
+        assert flag.text == str(legacy).lower()
+
+
+def test_solver_partial_inheritance_and_unrelated_merge():
+    cfg = load_cells('''<cell_definition name="default" ID="0"/>
+      <cell_definition name="parent" ID="1"><phenotype><intracellular type="maboss">
+        <bnd_filename>a.bnd</bnd_filename><cfg_filename>a.cfg</cfg_filename>
+        <settings><intracellular_dt>3</intracellular_dt></settings>
+      </intracellular></phenotype></cell_definition>
+      <cell_definition name="child" ID="2" parent_type="parent"><phenotype>
+        <intracellular type="maboss"><settings><intracellular_dt>4</intracellular_dt></settings></intracellular>
+      </phenotype></cell_definition>
+      <cell_definition name="grandchild" ID="3" parent_type="child"/>''')
+    before = copy.deepcopy(cfg.cell_types.cell_types)
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="child"><phenotype><volume><total>42</total></volume></phenotype></cell_definition></cell_definitions></PhysiCell_settings>', merge=True)
+    assert cfg.cell_types.cell_types['child']['phenotype']['intracellular'] == before['child']['phenotype']['intracellular']
+    assert cfg.cell_types.cell_types['parent'] == before['parent']
+    assert 'intracellular' not in before['grandchild']['phenotype']
+    assert before['child']['phenotype']['intracellular']['settings']['intracellular_dt'] == 4
+    assert before['child']['phenotype']['intracellular']['bnd_filename'] == 'a.bnd'
+
+
+def test_ambiguous_native_default_rejected():
+    with pytest.raises(XMLLoadingError, match='default'):
+        load_cells('<cell_definition name="default" ID="5"/><cell_definition name="base" ID="0"/>')
