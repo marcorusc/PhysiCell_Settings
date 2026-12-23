@@ -8,7 +8,8 @@ on:
 jobs:
   test:
     name: Test package installation
-    runs-on: ubuntu-latest
+    # Legacy supported interpreters have published builds on this image.
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         python-version: ['3.8', '3.9', '3.10', '3.11', '3.12']
