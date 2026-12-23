@@ -1,0 +1,279 @@
+"""Opt-in native regression for the unmodified PhysiCell 1.14.2 ODE energy sample.
+
+Requires an already built upstream ``ode_energy`` executable and native SDK.
+Runs the complete example, a repeat control, and a deterministic one-thread pair.
+No simulation code, SBML, duration, seed, mesh, or scientific rates are changed.
+"""
+
+import argparse
+from array import array
+import ctypes
+from decimal import Decimal, InvalidOperation
+import hashlib
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+spec = importlib.util.spec_from_file_location('ode_energy_example', ROOT / 'examples/generate_ode_energy.py')
+example = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(example)
+
+RELEASE_COMMIT = 'dbd3499250141b27600e91e501c54c46f68f2763'
+WALL_TIME = re.compile(r'^\d+ days, \d+ hours, \d+ minutes, and [\d.eE+-]+ seconds$')
+
+
+def semantic(element):
+    """Compare every tag, attribute, value and child position; normalize numbers."""
+    value = (element.text or '').strip()
+    try:
+        value = Decimal(value)
+    except InvalidOperation:
+        pass
+    return element.tag, element.attrib, value, [semantic(child) for child in element]
+
+
+def normalized_output_xml(path):
+    root = ET.parse(path).getroot()
+    if root.tag == 'MultiCellDS':
+        metadata = root.find('metadata')
+        for tag in ('current_runtime', 'created', 'last_modified'):
+            for element in list(metadata.findall(tag)):
+                metadata.remove(element)
+    elif root.tag == '{http://www.w3.org/2000/svg}svg':
+        for element in root.iter('{http://www.w3.org/2000/svg}text'):
+            if WALL_TIME.fullmatch((element.text or '').strip()):
+                element.text = 'WALL_CLOCK_RUNTIME'
+    return semantic(root)
+
+
+def read_mat4(path):
+    """Read PhysiCell's real, little-endian double MAT-v4 matrices, without SciPy."""
+    matrices = []
+    with Path(path).open('rb') as stream:
+        while True:
+            header = stream.read(20)
+            if not header:
+                break
+            if len(header) != 20:
+                raise ValueError('Truncated MAT header: ' + str(path))
+            kind, rows, columns, imaginary, name_length = struct.unpack('<5i', header)
+            if kind != 0 or imaginary or min(rows, columns) < 0 or name_length < 1:
+                raise ValueError('Unsupported MAT-v4 encoding: ' + str(path))
+            name = stream.read(name_length).rstrip(b'\0').decode('ascii')
+            count = rows * columns
+            data = stream.read(count * 8)
+            if len(data) != count * 8:
+                raise ValueError('Truncated MAT values: ' + str(path))
+            values = array('d')
+            values.frombytes(data)
+            if sys.byteorder != 'little':
+                values.byteswap()
+            if not all(math.isfinite(value) for value in values):
+                raise ValueError('Non-finite simulation state: ' + str(path))
+            matrices.append((name, rows, columns, values))
+    if not matrices:
+        raise ValueError('No MAT matrices: ' + str(path))
+    return matrices
+
+
+def compare_outputs(left, right):
+    """Strict numerical/artifact comparison; exclude only wall-clock metadata."""
+    left, right = Path(left), Path(right)
+    names = sorted(p.name for p in left.iterdir() if p.is_file())
+    other = sorted(p.name for p in right.iterdir() if p.is_file())
+    differences = []
+    matrices = scalars = byte_identical = byte_identical_mats = 0
+    for name in sorted(set(names) | set(other)):
+        a, b = left / name, right / name
+        if not a.exists() or not b.exists():
+            differences.append(name)
+            continue
+        raw_equal = a.read_bytes() == b.read_bytes()
+        byte_identical += int(raw_equal)
+        if a.suffix == '.mat':
+            aa, bb = read_mat4(a), read_mat4(b)
+            matrices += len(aa)
+            byte_identical_mats += int(raw_equal)
+            scalars += sum(len(item[3]) for item in aa)
+            equal = aa == bb
+        elif a.suffix in ('.xml', '.svg'):
+            equal = normalized_output_xml(a) == normalized_output_xml(b)
+        else:
+            equal = a.read_bytes() == b.read_bytes()
+        if not equal:
+            differences.append(name)
+    return dict(equal=not differences, files=len(names), matrices=matrices,
+                byte_identical_files=byte_identical, byte_identical_mat_files=byte_identical_mats,
+                numerical_values=scalars, differing_files=len(differences),
+                first_differences=differences[:12])
+
+
+def digest(path):
+    checksum = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            checksum.update(block)
+    return checksum.hexdigest()
+
+
+def sdk_version(library):
+    native = ctypes.CDLL(str(library))
+    native.getVersionStr.restype = ctypes.c_char_p
+    return native.getVersionStr().decode('utf-8')
+
+
+def run_summary(run):
+    output = run / 'output'
+    stems = ['initial', 'final'] + ['output{:08d}'.format(i) for i in range(49)]
+    suffixes = ('.xml', '_cells.mat', '_microenvironment0.mat',
+                '_attached_cells_graph.txt', '_cell_neighbor_graph.txt',
+                '_spring_attached_cells_graph.txt')
+    required = {stem + suffix for stem in stems for suffix in suffixes}
+    required.update('snapshot{:08d}.svg'.format(i) for i in range(49))
+    required.update(('initial.svg', 'final.svg', 'initial_mesh0.mat', 'random_seed.txt'))
+    missing = sorted(name for name in required if not (output / name).is_file())
+    if missing:
+        raise ValueError('Missing full-duration outputs: ' + ', '.join(missing[:5]))
+    for index in range(49):
+        path = output / 'output{:08d}.xml'.format(index)
+        timestamp = float(ET.parse(path).findtext('./metadata/current_time'))
+        if abs(timestamp - 30 * index) > 0.02:
+            raise ValueError('Incorrect saved simulation time: ' + str(path))
+    initial = read_mat4(output / 'initial_cells.mat')[0]
+    final = read_mat4(output / 'final_cells.mat')[0]
+    final_xml = ET.parse(output / 'final.xml')
+    final_time = float(final_xml.findtext('./metadata/current_time'))
+    snapshots = len(list(output.glob('output*.xml')))
+    if not 1440 <= final_time <= 1440.02 or snapshots != 49:
+        raise ValueError('Incomplete full-duration simulation: ' + str(run))
+    if initial[2] != 144:
+        raise ValueError('Incorrect initial population: ' + str(run))
+    if (output / 'random_seed.txt').read_text().strip() != '0':
+        raise ValueError('Unexpected random seed: ' + str(run))
+    labels = {label.text: int(label.get('index')) for label in final_xml.findall('.//labels/label')}
+    intracellular = {}
+    for name in ('intra_oxy', 'intra_glu', 'intra_lac', 'intra_energy'):
+        index = labels[name]
+        first, last = initial[3][index::initial[1]], final[3][index::final[1]]
+        intracellular[name] = dict(initial_min=min(first), initial_max=max(first),
+                                   final_min=min(last), final_max=max(last))
+    energy = intracellular['intra_energy']
+    if energy['initial_min'] == energy['initial_max'] == energy['final_min'] == energy['final_max']:
+        raise ValueError('No intracellular energy evolution observed: ' + str(run))
+    return dict(final_time_minutes=final_time, saved_time_points=snapshots,
+                initial_cells=initial[2], final_cells=final[2],
+                intracellular_ranges=intracellular,
+                settings_sha256=digest(run / 'config/PhysiCell_settings.xml'))
+
+
+def prepare_and_run(source, executable, sdk_lib, run, xml):
+    if run.exists():
+        raise FileExistsError('Use a fresh --work-dir or --reuse-runs: ' + str(run))
+    run.mkdir(parents=True)
+    shutil.copytree(source / 'sample_projects_intracellular/ode/ode_energy/config', run / 'config')
+    (run / 'config/PhysiCell_settings.xml').write_text(xml, encoding='utf-8')
+    (run / 'output').mkdir()
+    environment = os.environ.copy()
+    environment['LD_LIBRARY_PATH'] = str(sdk_lib) + os.pathsep + environment.get('LD_LIBRARY_PATH', '')
+    start = time.monotonic()
+    with (run / 'simulation.log').open('w') as log:
+        subprocess.run([str(executable), 'config/PhysiCell_settings.xml'], cwd=run,
+                       env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
+    print('{} finished in {:.2f}s'.format(run.name, time.monotonic() - start), flush=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--physicell-source', type=Path, required=True)
+    parser.add_argument('--executable', type=Path, required=True)
+    parser.add_argument('--sdk-lib-dir', type=Path, required=True)
+    parser.add_argument('--work-dir', type=Path, required=True)
+    parser.add_argument('--report', type=Path, required=True)
+    parser.add_argument('--reuse-runs', action='store_true', help='Validate and compare five existing runs')
+    args = parser.parse_args(argv)
+    source, executable = args.physicell_source.resolve(), args.executable.resolve()
+    sdk_lib, work = args.sdk_lib_dir.resolve(), args.work_dir.resolve()
+    native_version = sdk_version(sdk_lib / 'libroadrunner_c_api.so')
+    if native_version != '2.12.0':
+        raise ValueError('This pinned regression requires RoadRunner 2.12.0, got ' + native_version)
+    if (source / 'VERSION.txt').read_text().strip() != '1.14.2':
+        raise ValueError('This pinned regression requires PhysiCell 1.14.2')
+    assets = source / 'sample_projects_intracellular/ode/ode_energy/config'
+    original = (assets / 'PhysiCell_settings.xml').read_text()
+    expected = ET.fromstring(original)
+    if semantic(expected) != semantic(ET.parse(example.REFERENCE).getroot()):
+        raise ValueError('Upstream sample differs from the pinned 1.14.2 fixture')
+    config = example.create_ode_energy_config()
+    generated = config.generate_xml()
+    if semantic(ET.fromstring(generated)) != semantic(expected):
+        raise ValueError('Python reconstruction differs from the upstream model')
+    configurations = {'reference': original, 'generated': generated, 'reference-repeat': original}
+    one_thread = {}
+    for name, text in [('reference-single', original), ('generated-single', generated)]:
+        tree = ET.fromstring(text)
+        tree.find('./parallel/omp_num_threads').text = '1'
+        one_thread[name] = ET.tostring(tree, encoding='unicode')
+    configurations.update(one_thread)
+    summaries = {}
+    for name, xml in configurations.items():
+        run = work / 'runs' / name
+        if not args.reuse_runs:
+            prepare_and_run(source, executable, sdk_lib, run, xml)
+        if semantic(ET.parse(run / 'config/PhysiCell_settings.xml').getroot()) != semantic(ET.fromstring(xml)):
+            raise ValueError('Run settings changed: ' + name)
+        # All separate runtime assets must remain byte-identical to upstream.
+        for asset in assets.iterdir():
+            if asset.is_file() and asset.name != 'PhysiCell_settings.xml':
+                if digest(asset) != digest(run / 'config' / asset.name):
+                    raise ValueError('Run asset changed: ' + str(asset))
+        summaries[name] = run_summary(run)
+    comparisons = {}
+    for name, left, right in (
+            ('original_threads_reference_vs_generated', 'reference', 'generated'),
+            ('original_threads_repeat_control', 'reference', 'reference-repeat'),
+            ('single_thread_reference_vs_generated', 'reference-single', 'generated-single')):
+        comparisons[name] = compare_outputs(work / 'runs' / left / 'output', work / 'runs' / right / 'output')
+    # An unequal multithreaded pair is reported, never declared trajectory-equivalent.
+    # The single-thread pair is the deterministic acceptance gate.
+    passed = (comparisons['single_thread_reference_vs_generated']['equal'] and
+              (comparisons['original_threads_reference_vs_generated']['equal'] or
+               not comparisons['original_threads_repeat_control']['equal']))
+    report = dict(schema_version=1, passed=passed,
+        tested_at_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        reused_existing_runs=args.reuse_runs,
+        example='sample_projects_intracellular/ode/ode_energy',
+        physicell_version=(source / 'VERSION.txt').read_text().strip(),
+        release_commit=RELEASE_COMMIT, platform=platform.platform(),
+        native_sdk_version=native_version, executable_sha256=digest(executable),
+        native_library_sha256=digest(sdk_lib / 'libroadrunner_c_api.so'),
+        upstream_assets_sha256={p.name: digest(p) for p in sorted(assets.iterdir()) if p.is_file()},
+        sample_sources_sha256={str(p.relative_to(source)): digest(p)
+                               for p in sorted(assets.parent.rglob('*'))
+                               if p.is_file() and p.suffix in ('.cpp', '.h')},
+        settings_elements=sum(1 for _ in expected.iter()), settings_semantically_equal=True,
+        normalization=['XML comments/formatting and numeric text notation',
+                       'MultiCellDS metadata/current_runtime, created, last_modified',
+                       'SVG elapsed-wall-time footer only'],
+        runs=summaries, comparisons=comparisons,
+        acceptance='Exact equality of every saved numerical value and remaining artifact in the one-thread pair; original 10-thread comparisons reported separately.')
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    print(json.dumps(comparisons, indent=2))
+    return 0 if passed else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
