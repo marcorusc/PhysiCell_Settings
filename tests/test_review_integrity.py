@@ -63,7 +63,7 @@ def test_solver_partial_inheritance_and_unrelated_merge():
         <settings><intracellular_dt>3</intracellular_dt></settings>
       </intracellular></phenotype></cell_definition>
       <cell_definition name="child" ID="2" parent_type="parent"><phenotype>
-        <intracellular type="maboss"><settings><intracellular_dt>4</intracellular_dt></settings></intracellular>
+        <intracellular type="maboss"><bnd_filename>b.bnd</bnd_filename><cfg_filename>b.cfg</cfg_filename><settings><intracellular_dt>4</intracellular_dt></settings></intracellular>
       </phenotype></cell_definition>
       <cell_definition name="grandchild" ID="3" parent_type="child"/>''')
     before = copy.deepcopy(cfg.cell_types.cell_types)
@@ -72,7 +72,7 @@ def test_solver_partial_inheritance_and_unrelated_merge():
     assert cfg.cell_types.cell_types['parent'] == before['parent']
     assert 'intracellular' not in before['grandchild']['phenotype']
     assert before['child']['phenotype']['intracellular']['settings']['intracellular_dt'] == 4
-    assert before['child']['phenotype']['intracellular']['bnd_filename'] == 'a.bnd'
+    assert before['child']['phenotype']['intracellular']['bnd_filename'] == 'b.bnd'
 
 
 def test_ambiguous_native_default_rejected():
@@ -214,3 +214,51 @@ def test_physiboss_output_guards_substrate_removal(behavior):
     assert 'oxygen' not in phenotype['secretion']
     assert 'oxygen' not in phenotype['motility']['advanced_chemotaxis']['chemotactic_sensitivities']
     assert 'oxygen2' in cfg.substrates.get_substrates()
+
+
+@pytest.mark.parametrize('mode', ['full', 'new-child', 'patch'])
+def test_maboss_complete_definition_resets_but_patch_preserves(mode):
+    parent = """<cell_definition name="parent" ID="0"><phenotype>
+      <intracellular type="maboss"><bnd_filename>A.bnd</bnd_filename><cfg_filename>A.cfg</cfg_filename>
+      <initial_values><initial_value intracellular_name="X">0.7</initial_value></initial_values>
+      <settings><intracellular_dt>3</intracellular_dt><scaling>2</scaling>
+        <mutations><mutation intracellular_name="X">1</mutation></mutations>
+        <inheritance global="true"><inherit_node intracellular_name="X">true</inherit_node></inheritance>
+      </settings><mapping><input physicell_name="oxygen" intracellular_name="X"/></mapping>
+      </intracellular></phenotype></cell_definition>"""
+    child = """<cell_definition name="child" ID="1" parent_type="parent"><phenotype>
+      <intracellular type="maboss"><bnd_filename>B.bnd</bnd_filename><cfg_filename>B.cfg</cfg_filename>
+      </intracellular></phenotype></cell_definition>"""
+    if mode == 'full':
+        cfg = load_cells(parent + child)
+    else:
+        cfg = load_cells(parent)
+        if mode == 'patch':
+            cfg.cell_types.add_cell_type('child', parent_type='parent')
+        cfg.cell_types.cell_types['parent']['phenotype']['intracellular']['settings']['parameters'] = {'k': 2}
+        if mode == 'patch':
+            cfg.cell_types.cell_types['child']['phenotype']['intracellular']['settings']['parameters'] = {'k': 2}
+        cfg.load_xml_string('<PhysiCell_settings><cell_definitions>' + child + '</cell_definitions></PhysiCell_settings>', merge=True)
+    model = cfg.cell_types.cell_types['child']['phenotype']['intracellular']
+    assert model['bnd_filename'] == 'B.bnd'
+    assert model['cfg_filename'] == 'B.cfg'
+    if mode == 'patch':
+        assert model['settings']['intracellular_dt'] == 3
+        assert model['settings']['mutations']
+        assert model['initial_values']
+        assert model['mapping']['inputs']
+        assert model['settings']['parameters'] == {'k': 2}
+    else:
+        assert model['settings'].get('intracellular_dt', 12) == 12
+        assert model['settings'] == {}
+        assert not model.get('initial_values')
+        assert model['mapping'] == {'inputs': [], 'outputs': []}
+
+
+@pytest.mark.parametrize('missing', ['bnd_filename', 'cfg_filename'])
+def test_maboss_complete_missing_asset_is_diagnosed(missing):
+    files = {'bnd_filename': 'B.bnd', 'cfg_filename': 'B.cfg'}
+    files.pop(missing)
+    body = ''.join('<%s>%s</%s>' % (key, value, key) for key, value in files.items())
+    cfg = load_cells('<cell_definition name="default" ID="0"><phenotype><intracellular type="maboss">' + body + '</intracellular></phenotype></cell_definition>')
+    assert any('default' in issue and missing in issue for issue in cfg.validate())

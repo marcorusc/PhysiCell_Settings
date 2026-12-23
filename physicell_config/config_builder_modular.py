@@ -503,6 +503,9 @@ class PhysiCellConfig:
                         issues.append(f"Cell '{name}' interaction references unknown cell '{target}'")
             model = phenotype.get('intracellular', {})
             if model.get('type') == 'maboss':
+                for field in ('bnd_filename', 'cfg_filename'):
+                    if not str(model.get(field, '')).strip():
+                        issues.append(f"PhysiBoSS cell '{name}': missing {field}")
                 settings = model.get('settings', {})
                 for field in ('intracellular_dt', 'scaling', 'time_stochasticity', 'start_time'):
                     if field in settings:

@@ -1442,7 +1442,7 @@ class CellTypeModule(BaseModule):
         # Parse intracellular (PhysiBOSS)
         intracellular_elem = phenotype_elem.find('intracellular')
         if intracellular_elem is not None:
-            self._parse_intracellular(phenotype, intracellular_elem)
+            self._parse_intracellular(phenotype, intracellular_elem, partial=partial)
         molecular = phenotype_elem.find('molecular')
         if molecular is not None:
             phenotype['molecular'] = deepcopy(molecular)
@@ -1863,7 +1863,7 @@ class CellTypeModule(BaseModule):
         except ValueError:
             return text
     
-    def _parse_intracellular(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element) -> None:
+    def _parse_intracellular(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element, partial: bool = False) -> None:
         """Parse the MaBoSS backend's own XML shape."""
         intracellular_data = {
             'type': intracellular_elem.get('type', 'maboss'),
@@ -1876,7 +1876,7 @@ class CellTypeModule(BaseModule):
             }
         }
         previous = phenotype_data.get('intracellular', {})
-        if previous.get('type') == 'maboss':
+        if partial and previous.get('type') == 'maboss':
             intracellular_data.update(deepcopy(previous))
             intracellular_data.setdefault('mapping', {})
             intracellular_data['mapping'].setdefault('inputs', [])
