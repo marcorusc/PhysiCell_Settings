@@ -1,0 +1,56 @@
+name: Native ODE energy regression
+
+# Large native SDK and five full-duration simulations: explicitly opt in.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-ode-energy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PhysiCell Settings
+        run: python -m pip install .
+      - name: Fetch pinned upstream source and native SDK
+        run: |
+          mkdir -p /tmp/ode-native/source /tmp/ode-native/sdk
+          curl --fail --location --retry 3 https://github.com/MathCancer/PhysiCell/archive/dbd3499250141b27600e91e501c54c46f68f2763.tar.gz -o /tmp/ode-native/source.tar.gz
+          tar -xzf /tmp/ode-native/source.tar.gz --strip-components=1 -C /tmp/ode-native/source
+          curl --fail --location --retry 3 https://github.com/sys-bio/roadrunner/releases/download/v2.12.0/roadrunner-2.12.0-manylinux_2_28-x86_64-Release.zip -o /tmp/ode-native/sdk.zip
+          echo '39fba7779de7a0e6e7a5ccfee20f967d9f08e9d44946f017f777ce3812ef3e7a  /tmp/ode-native/sdk.zip' | sha256sum --check
+          unzip -q /tmp/ode-native/sdk.zip -d /tmp/ode-native/sdk
+          ln -s . /tmp/ode-native/sdk/include/rr/C
+          ln -s /tmp/ode-native/sdk /tmp/ode-native/source/addons/libRoadrunner/roadrunner
+      - name: Build unchanged upstream example
+        run: |
+          make -C /tmp/ode-native/source ode-energy-sample
+          make -C /tmp/ode-native/source -j2 LIBRR_LIBS=/tmp/ode-native/sdk/lib64 > /tmp/ode-native/build.log 2>&1
+      - name: Compare original, reconstructed, repeat, and single-thread runs
+        run: |
+          python audit/verify_ode_energy.py \
+            --physicell-source /tmp/ode-native/source \
+            --executable /tmp/ode-native/source/ode_energy \
+            --sdk-lib-dir /tmp/ode-native/sdk/lib64 \
+            --work-dir /tmp/ode-native/validation \
+            --report /tmp/ode-native/report.json
+      - name: Save comparison report and diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ode-energy-native-results
+          path: |
+            /tmp/ode-native/report.json
+            /tmp/ode-native/build.log
+            /tmp/ode-native/validation/runs/*/simulation.log
+            /tmp/ode-native/validation/runs/*/config/PhysiCell_settings.xml
+          if-no-files-found: warn
+          retention-days: 14
