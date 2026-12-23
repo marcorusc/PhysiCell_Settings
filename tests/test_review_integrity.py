@@ -262,3 +262,19 @@ def test_maboss_complete_missing_asset_is_diagnosed(missing):
     body = ''.join('<%s>%s</%s>' % (key, value, key) for key, value in files.items())
     cfg = load_cells('<cell_definition name="default" ID="0"><phenotype><intracellular type="maboss">' + body + '</intracellular></phenotype></cell_definition>')
     assert any('default' in issue and missing in issue for issue in cfg.validate())
+
+
+@pytest.mark.parametrize('value,expected', [(True, 1), (False, 0), ('true', 1), ('false', 0), (' TRUE ', 1), (0.25, 0.25), ('0.25', 0.25)])
+def test_maboss_numeric_node_values_survive_native_read_and_reload(value, expected):
+    cfg = load_cells('<cell_definition name="default" ID="0"/>')
+    cfg.physiboss.add_intracellular_model('default', bnd_filename='a.bnd', cfg_filename='a.cfg')
+    cfg.physiboss.add_intracellular_mutation('default', 'X', value)
+    cfg.physiboss.add_intracellular_initial_value('default', 'Y', value)
+    for _ in range(2):
+        before = copy.deepcopy(cfg.cell_types.cell_types)
+        xml = cfg.generate_xml()
+        root = ET.fromstring(xml)
+        assert float(root.findtext('.//mutation')) == expected
+        assert float(root.findtext('.//initial_value')) == expected
+        assert cfg.cell_types.cell_types == before
+        cfg = PhysiCellConfig.from_xml_string(xml)
