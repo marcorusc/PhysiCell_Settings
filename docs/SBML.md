@@ -190,3 +190,21 @@ child's SBML asset as well as the stored maps.
 For independent models, leave the default cell model-free and attach each model
 to a separate child. Deliberate inheritance and explicit overrides of the same
 target remain supported. Validation and export do not alter stored mappings.
+
+### Saving and running through Studio
+
+Studio can rewrite the settings file when saving or starting a run. Keep a
+separate generated original and compare the saved copy, including substrate
+unit labels, death transition rates and membrane mechanics. Preserved SBML
+filenames and mappings establish only that the intracellular section survived;
+they do not establish lossless preservation of the whole model or identical
+simulation behavior. A local save has changed fields in these other sections,
+so full Studio round-trip compatibility remains an open validation boundary.
+
+If an executable built against a current RoadRunner SDK reports a missing
+legacy dependency such as `libtinfo.so.5`, check the environment inherited by
+Studio. An older SDK in `LD_LIBRARY_PATH` can override the executable's Linux
+`RUNPATH`. Start Studio with the intended SDK library directory first in that
+variable, or select an executable launcher that sets it before starting the
+simulation. Use the ODE example's compiled executable and project directory so
+its SBML paths and project-specific C++ coupling are available.
