@@ -191,6 +191,24 @@ class RoadRunnerModule(BaseModule):
                                     'substrate index; verify or fix the addon before using sur_* tokens.')
         return warnings
 
+    def attach_model(self, cell_type_name, model, sbml_filename, project_dir=None,
+                     current_state=False, intracellular_dt=0.01, replace=False):
+        """Export a RoadRunner model as an SBML asset and attach it atomically.
+
+        Model initial values are exported by default. The destination is
+        resolved against ``project_dir`` but its portable path stays in XML.
+        """
+        from ..sbml import export_sbml
+        # Validate configuration before creating/overwriting an asset.
+        candidate = self._config.copy()
+        candidate.roadrunner.add_intracellular_model(
+            cell_type_name, sbml_filename, intracellular_dt, replace)
+        path = Path(sbml_filename)
+        if not path.is_absolute():
+            path = Path(project_dir or Path.cwd()) / path
+        export_sbml(model, path, current_state=current_state)
+        self._cell(cell_type_name)['phenotype']['intracellular'] = candidate.roadrunner._model(cell_type_name)
+        return path
 
     def add_to_xml(self, parent):
         """Intracellular settings are written per cell by the dispatcher."""

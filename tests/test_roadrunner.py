@@ -167,6 +167,18 @@ def test_missing_file_and_missing_optional_dependency_are_distinct(tmp_path, mon
         validate_sbml(path, check_solver=True)
 
 
+def test_export_validation_failure_preserves_asset_and_config(tmp_path):
+    cfg = config()
+    path = tmp_path / 'existing.xml'
+    path.write_text('existing content')
+    before = cfg.generate_xml()
+    class BadModel:
+        def getSBML(self):
+            return '<not_sbml/>'
+    with pytest.raises(ValueError):
+        cfg.roadrunner.attach_model('cell', BadModel(), path, replace=True)
+    assert path.read_text() == 'existing content'
+    assert cfg.generate_xml() == before
 
 
 def test_runtime_caveats_are_separate_from_validation():
