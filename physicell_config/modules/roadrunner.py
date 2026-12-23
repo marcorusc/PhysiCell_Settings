@@ -125,7 +125,24 @@ class RoadRunnerModule(BaseModule):
             self._validate_positive_number(timestep, 'intracellular_dt')
         attributes = dict(previous.get('xml_attributes', {}))
         attributes.update(element.attrib)
-        maps = element.findall('map')
+        maps = deepcopy(previous.get('maps', []))
+        seen = set()
+        for node in element.findall('map'):
+            mapping = dict(node.attrib)
+            keys = [key for key in self.mapping_keys if key in mapping]
+            identity = (keys[0], mapping[keys[0]]) if len(keys) == 1 else None
+            # Override inherited targets once. Keep duplicate/malformed incoming
+            # records intact so validation can report rather than erase them.
+            index = next((i for i, item in enumerate(maps)
+                          if identity is not None and identity not in seen
+                          and [key for key in self.mapping_keys if key in item] == keys
+                          and item[keys[0]] == identity[1]), None)
+            if index is None:
+                maps.append(mapping)
+            else:
+                maps[index].update(mapping)
+            if identity is not None:
+                seen.add(identity)
         extras = [deepcopy(child) for child in element
                   if child.tag not in ('sbml_filename', 'intracellular_dt', 'map')]
         extra_tags = {child.tag for child in extras}
@@ -134,7 +151,7 @@ class RoadRunnerModule(BaseModule):
         return {
             'type': 'roadrunner', 'sbml_filename': filename.strip(),
             'intracellular_dt': float(timestep) if timestep is not None else None,
-            'maps': [dict(mapping.attrib) for mapping in maps] if maps else deepcopy(previous.get('maps', [])),
+            'maps': maps,
             'xml_attributes': attributes,
             'extra_xml': extras,
         }
