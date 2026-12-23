@@ -278,3 +278,47 @@ def test_maboss_numeric_node_values_survive_native_read_and_reload(value, expect
         assert float(root.findtext('.//initial_value')) == expected
         assert cfg.cell_types.cell_types == before
         cfg = PhysiCellConfig.from_xml_string(xml)
+
+
+@pytest.mark.parametrize('child', [False, True])
+@pytest.mark.parametrize('durations', [False, True])
+@pytest.mark.parametrize('value', [0.005, 0])
+def test_cycle_partial_collections_keep_unedited_entries(child, durations, value):
+    if durations:
+        original = '<phase_durations><duration index="0" fixed_duration="false">10</duration><duration index="1" fixed_duration="true">20</duration></phase_durations>'
+        patch = '<phase_durations><duration index="0">%s</duration></phase_durations>' % value
+    else:
+        original = '<phase_transition_rates><rate start_index="0" end_index="1">0.003</rate><rate start_index="1" end_index="0" fixed_duration="true">0.001</rate></phase_transition_rates>'
+        patch = '<phase_transition_rates><rate start_index="0" end_index="1">%s</rate></phase_transition_rates>' % value
+    cfg = load_cells('<cell_definition name="default" ID="0"/><cell_definition name="parent" ID="1"><phenotype><cycle code="1">' + original + '</cycle></phenotype></cell_definition>')
+    name = 'child' if child else 'parent'
+    parent = ' parent_type="parent"' if child else ''
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="%s"%s><phenotype><cycle code="1">%s</cycle></phenotype></cell_definition></cell_definitions></PhysiCell_settings>' % (name, parent, patch), merge=True)
+    for _ in range(2):
+        root = ET.fromstring(cfg.generate_xml())
+        cycle = root.find(".//cell_definition[@name='%s']/phenotype/cycle" % name)
+        if durations:
+            entries = cycle.findall('phase_durations/duration')
+            assert [float(e.text) for e in entries] == [value, 20]
+        else:
+            entries = cycle.findall('phase_transition_rates/rate')
+            assert [(e.get('start_index'), e.get('end_index'), float(e.text)) for e in entries] == [('0', '1', value), ('1', '0', 0.001)]
+        assert entries[1].get('fixed_duration') == 'true'
+        cfg = PhysiCellConfig.from_xml_string(cfg.generate_xml())
+
+
+def test_cycle_model_and_representation_changes_discard_incompatible_entries():
+    cfg = load_cells('<cell_definition name="default" ID="0"><phenotype><cycle code="1"><phase_transition_rates><rate start_index="0" end_index="1">0.003</rate><rate start_index="1" end_index="0">0.001</rate></phase_transition_rates></cycle></phenotype></cell_definition>')
+    def patch(body):
+        cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="default"><phenotype>' + body + '</phenotype></cell_definition></cell_definitions></PhysiCell_settings>', merge=True)
+        return ET.fromstring(cfg.generate_xml()).find('.//cycle')
+    node = patch('<cycle code="1"><phase_durations><duration index="0">20</duration></phase_durations></cycle>')
+    assert len(node.findall('phase_durations/duration')) == 1
+    assert node.find('phase_transition_rates') is None
+    node = patch('<cycle code="1"><phase_transition_rates><rate start_index="0" end_index="1">0</rate></phase_transition_rates></cycle>')
+    assert len(node.findall('phase_transition_rates/rate')) == 1
+    assert node.find('phase_durations') is None
+    node = patch('<cycle code="5"><phase_transition_rates><rate start_index="0" end_index="0">0.7</rate></phase_transition_rates></cycle>')
+    assert [(e.get('start_index'),e.get('end_index')) for e in node.findall('.//rate')] == [('0','0')]
+    fresh = load_cells('<cell_definition name="default" ID="0"><phenotype><cycle code="999" name="custom"><phase_transition_rates><rate start_index="2" end_index="3">0.9</rate></phase_transition_rates></cycle></phenotype></cell_definition>')
+    assert len(ET.fromstring(fresh.generate_xml()).findall('.//cycle/phase_transition_rates/rate')) == 1

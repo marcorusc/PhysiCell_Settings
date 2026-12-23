@@ -1337,7 +1337,7 @@ class CellTypeModule(BaseModule):
             # Parse phenotype
             phenotype_elem = cell_def.find('phenotype')
             if phenotype_elem is not None:
-                self._parse_phenotype(name, phenotype_elem, partial=previous is not None)
+                self._parse_phenotype(name, phenotype_elem, partial=previous is not None, inherited=bool(parent_type))
             
             # Parse custom data
             custom_data_elem = cell_def.find('custom_data')
@@ -1389,7 +1389,7 @@ class CellTypeModule(BaseModule):
         transformations = phenotype['cell_transformations']
         transformations['transformation_rates'] = dict.fromkeys(transformations.get('transformation_rates', {}), 0.0)
 
-    def _parse_phenotype(self, cell_name: str, phenotype_elem: ET.Element, partial: bool = False) -> None:
+    def _parse_phenotype(self, cell_name: str, phenotype_elem: ET.Element, partial: bool = False, inherited: bool = False) -> None:
         """Parse phenotype section for a cell type."""
         cell_data = self.cell_types[cell_name]
         phenotype = cell_data['phenotype']
@@ -1397,7 +1397,7 @@ class CellTypeModule(BaseModule):
         # Parse cycle
         cycle_elem = phenotype_elem.find('cycle')
         if cycle_elem is not None:
-            self._parse_cycle(phenotype['cycle'], cycle_elem)
+            self._parse_cycle(phenotype['cycle'], cycle_elem, overlay=partial or inherited)
         
         # Parse death 
         death_elem = phenotype_elem.find('death')
@@ -1447,7 +1447,7 @@ class CellTypeModule(BaseModule):
         if molecular is not None:
             phenotype['molecular'] = deepcopy(molecular)
     
-    def _parse_cycle(self, cycle_data: Dict[str, Any], cycle_elem: ET.Element) -> None:
+    def _parse_cycle(self, cycle_data: Dict[str, Any], cycle_elem: ET.Element, overlay: bool = False) -> None:
         """Parse cycle model and parameters."""
         # XML stores model identity as attributes; older files may use <model>.
         model_name = cycle_elem.findtext('model')
@@ -1461,6 +1461,7 @@ class CellTypeModule(BaseModule):
         if model_name:
             model_name = model_name.strip()
             if model_name in models and cycle_data.get('model') != model_name:
+                overlay = False
                 cycle_data.clear()
                 cycle_data.update(config_loader.get_cycle_model(model_name))
             cycle_data['model'] = model_name
@@ -1475,35 +1476,38 @@ class CellTypeModule(BaseModule):
 
         rates_elem = cycle_elem.find('phase_transition_rates')
         if rates_elem is not None:
+            previous_rates = cycle_data.get('transition_rates', []) if overlay and 'phase_durations' not in cycle_data else []
+            rates = {(row['from'], row['to']): deepcopy(row) for row in previous_rates}
             cycle_data.pop('phase_durations', None)
             cycle_data.pop('phase_transition_rates', None)
-            cycle_data['transition_rates'] = []
             for rate in rates_elem.findall('rate'):
                 try:
-                    cycle_data['transition_rates'].append({
+                    rates[(int(rate.get('start_index', 0)), int(rate.get('end_index', 0)))] = {
                         'from': int(rate.get('start_index', 0)),
                         'to': int(rate.get('end_index', 0)),
                         'rate': float(rate.text.strip()) if rate.text and rate.text.strip() else 0.0,
                         'fixed_duration': rate.get('fixed_duration', 'false').lower() == 'true'
-                    })
+                    }
                 except (ValueError, AttributeError):
                     # Retain the loader's tolerance for malformed legacy rates.
                     pass
+            cycle_data['transition_rates'] = list(rates.values())
         else:
             durations_elem = cycle_elem.find('phase_durations')
             if durations_elem is not None:
                 cycle_data['transition_rates'] = []
                 cycle_data.pop('phase_transition_rates', None)
-                cycle_data['phase_durations'] = []
+                durations = {row['index']: deepcopy(row) for row in (cycle_data.get('phase_durations', []) if overlay else [])}
                 for duration in durations_elem.findall('duration'):
                     try:
-                        cycle_data['phase_durations'].append({
+                        durations[int(duration.get('index', 0))] = {
                             'index': int(duration.get('index', 0)),
                             'duration': float(duration.text),
                             'fixed_duration': duration.get('fixed_duration', 'false').lower() == 'true'
-                        })
+                        }
                     except (ValueError, TypeError):
                         pass
+                cycle_data['phase_durations'] = list(durations.values())
 
     def _parse_death(self, death_data: Dict[str, Any], death_elem: ET.Element) -> None:
         """Parse death model parameters."""
