@@ -7,6 +7,11 @@
   child mappings; validate effective mappings against the child's SBML asset.
 - Diagnose missing species on child map overrides without inheriting the
   parent's species; preserve unrelated mappings and extension metadata.
+- Emit the native default cell first without renumbering other cells or changing
+  stored order, preserving interaction target indices in PhysiCell.
+- Clear obsolete cycle durations when selecting rates through Python edits.
+- Preserve explicit MaBoSS parameters, legacy parameter identifiers and discrete
+  time settings through full imports, partial edits and repeated exports.
 - Reset complete MaBoSS imports to native solver defaults while preserving
   omitted fields in intentional patches; diagnose missing model filenames.
 - Export Boolean MaBoSS mutations and initial node values numerically.

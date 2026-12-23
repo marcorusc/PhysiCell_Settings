@@ -413,3 +413,111 @@ def test_substrate_removal_protects_exact_native_aliases(field, alias):
     cfg.substrates.remove_substrate('oxygen')
     assert 'oxygen' not in cfg.substrates.substrates
     assert 'oxygen2' in cfg.substrates.substrates
+
+
+@pytest.mark.parametrize('default_name,default_id', [('default', ''), ('default', ' ID="5"'), ('base', ' ID="0"')])
+@pytest.mark.parametrize('merge', [False, True])
+def test_native_default_first_preserves_attack_target(default_name, default_id, merge):
+    definitions = '<cell_definition name="B" ID="7"/><cell_definition name="C" ID="2"/>'
+    native_default = '<cell_definition name="%s"%s/>' % (default_name, default_id)
+    if merge:
+        cfg = load_cells(definitions)
+        cfg.load_xml_string('<PhysiCell_settings><cell_definitions>' + native_default + '</cell_definitions></PhysiCell_settings>', merge=True)
+    else:
+        cfg = load_cells(definitions + native_default)
+    cfg.cell_types.set_attack_rate('B', default_name, 0.7)
+    cfg.cell_types.set_attack_rate('B', 'B', 0)
+    before = copy.deepcopy(cfg.cell_types.cell_types)
+    expected_ids = {name: row['ID'] for name, row in before.items()}
+    for index in range(2):
+        xml = cfg.generate_xml()
+        root = ET.fromstring(xml)
+        cells = root.findall('./cell_definitions/cell_definition')
+        assert [cell.get('name') for cell in cells] == [default_name, 'B', 'C']
+        assert {cell.get('name'): int(cell.get('ID')) for cell in cells} == expected_ids
+        rates = {node.get('name'): float(node.text) for node in cells[1].findall('.//attack_rates/attack_rate')}
+        assert rates[default_name] == 0.7 and rates['B'] == 0
+        if index == 0:
+            assert cfg.cell_types.cell_types == before
+            assert list(cfg.cell_types.cell_types) == list(before)
+        cfg = PhysiCellConfig.from_xml_string(xml)
+
+
+
+def test_unnumbered_default_exports_first_without_changing_assigned_ids():
+    cfg = load_cells('<cell_definition name="B"/><cell_definition name="default"/>')
+    cfg.cell_types.set_attack_rate('B', 'default', 0.7)
+    cells = ET.fromstring(cfg.generate_xml()).findall('./cell_definitions/cell_definition')
+    assert [(cell.get('name'), cell.get('ID')) for cell in cells] == [('default', '0'), ('B', '1')]
+    assert float(cells[1].findtext(".//attack_rate[@name='default']")) == 0.7
+
+
+@pytest.mark.parametrize('new_rate', [0.005, 0])
+@pytest.mark.parametrize('update_existing', [False, True])
+def test_api_rates_survive_xml_patch_after_durations(new_rate, update_existing):
+    cfg = load_cells('<cell_definition name="default" ID="0"><phenotype><cycle code="1"><phase_durations><duration index="0">10</duration><duration index="1">20</duration></phase_durations></cycle></phenotype></cell_definition>')
+    if update_existing:
+        # A hybrid state produced by previous releases must also be repaired.
+        cfg.cell_types.cell_types['default']['phenotype']['cycle']['transition_rates'] = [dict(**{'from': 0}, to=1, rate=0.002)]
+    cfg.cell_types.set_cycle_transition_rate('default', 0, 1, 0.003)
+    cfg.cell_types.set_cycle_transition_rate('default', 1, 0, 0.001, True)
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="default"><phenotype><cycle code="1"><phase_transition_rates><rate start_index="0" end_index="1">%s</rate></phase_transition_rates></cycle></phenotype></cell_definition></cell_definitions></PhysiCell_settings>' % new_rate, merge=True)
+    for _ in range(2):
+        xml = cfg.generate_xml()
+        cycle = ET.fromstring(xml).find('.//cycle')
+        assert cycle.find('phase_durations') is None
+        rates = {(node.get('start_index'), node.get('end_index')): node for node in cycle.findall('./phase_transition_rates/rate')}
+        assert float(rates['0', '1'].text) == new_rate
+        assert float(rates['1', '0'].text) == 0.001
+        assert rates['1', '0'].get('fixed_duration') == 'true'
+        cfg = PhysiCellConfig.from_xml_string(xml)
+
+
+@pytest.mark.parametrize('rate,fixed', [(-1, None), (float('nan'), None), (0, 'bad')])
+def test_rejected_cycle_rate_preserves_durations_and_reverse_switch(rate, fixed):
+    cfg = load_cells('<cell_definition name="default" ID="0"/>')
+    cfg.cell_types.set_cycle_phase_durations('default', [dict(index=0, duration=20, fixed_duration=True)])
+    before = copy.deepcopy(cfg.cell_types.cell_types)
+    with pytest.raises(ValueError):
+        cfg.cell_types.set_cycle_transition_rate('default', 0, 0, rate, fixed)
+    assert cfg.cell_types.cell_types == before
+    cfg.cell_types.set_cycle_transition_rate('default', 0, 0, 0)
+    assert 'phase_durations' not in cfg.cell_types.cell_types['default']['phenotype']['cycle']
+    cfg.cell_types.set_cycle_phase_durations('default', [dict(index=0, duration=0, fixed_duration=False)])
+    cycle = ET.fromstring(cfg.generate_xml()).find('.//cycle')
+    assert cycle.find('phase_transition_rates') is None
+    assert float(cycle.findtext('phase_durations/duration')) == 0
+
+
+@pytest.mark.parametrize('discrete', [True, False])
+@pytest.mark.parametrize('identifier', ['intracellular_name="$k"', 'name="$k"', 'name="$ignored" intracellular_name="$k"'])
+def test_maboss_native_parameters_and_discrete_time_roundtrip(discrete, identifier):
+    xml = '<cell_definition name="default" ID="0"><phenotype><intracellular type="maboss"><bnd_filename>A.bnd</bnd_filename><cfg_filename>A.cfg</cfg_filename><settings><parameters><parameter %s>0.25</parameter><parameter intracellular_name="$zero">0</parameter></parameters><discrete_time>%s</discrete_time><time_tick>0.5</time_tick></settings></intracellular></phenotype></cell_definition>' % (identifier, str(discrete).lower())
+    cfg = load_cells(xml)
+    cfg.cell_types.set_motility('default', speed=4)
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="default"><phenotype><intracellular type="maboss"><settings><scaling>0.75</scaling></settings></intracellular></phenotype></cell_definition></cell_definitions></PhysiCell_settings>', merge=True)
+    for _ in range(2):
+        before = copy.deepcopy(cfg.cell_types.cell_types)
+        result = cfg.generate_xml()
+        settings = ET.fromstring(result).find('.//intracellular/settings')
+        parameters = {node.get('intracellular_name'): float(node.text) for node in settings.findall('parameters/parameter')}
+        assert parameters == {'$k': 0.25, '$zero': 0}
+        assert settings.findtext('discrete_time') == str(discrete).lower()
+        assert float(settings.findtext('time_tick')) == 0.5
+        assert float(settings.findtext('scaling')) == 0.75
+        assert cfg.cell_types.cell_types == before
+        cfg = PhysiCellConfig.from_xml_string(result)
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="child" parent_type="default"><phenotype><intracellular type="maboss"><bnd_filename>B.bnd</bnd_filename><cfg_filename>B.cfg</cfg_filename></intracellular></phenotype></cell_definition></cell_definitions></PhysiCell_settings>', merge=True)
+    child = ET.fromstring(cfg.generate_xml()).find(".//cell_definition[@name='child']/phenotype/intracellular/settings")
+    assert child.find('parameters') is None
+    assert child.find('discrete_time') is None
+    assert child.find('time_tick') is None
+
+
+@pytest.mark.parametrize('field', ['', '<discrete_time>false</discrete_time>', '<time_tick>0.25</time_tick>'])
+def test_maboss_discrete_fields_are_not_invented(field):
+    cfg = load_cells('<cell_definition name="default" ID="0"><phenotype><intracellular type="maboss"><bnd_filename>A.bnd</bnd_filename><cfg_filename>A.cfg</cfg_filename><settings>' + field + '</settings></intracellular></phenotype></cell_definition>')
+    settings = ET.fromstring(cfg.generate_xml()).find('.//intracellular/settings')
+    assert (settings.find('discrete_time') is not None) == ('discrete_time' in field)
+    assert (settings.find('time_tick') is not None) == ('time_tick' in field)
+    assert settings.find('parameters') is None

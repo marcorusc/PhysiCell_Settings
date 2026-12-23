@@ -159,6 +159,11 @@ class CellTypeModule(BaseModule):
         if fixed_duration is not None and not isinstance(fixed_duration, bool):
             raise ValueError("fixed_duration must be a bool or None")
         
+        # Selecting rates clears obsolete representations on both update/append paths.
+        cycle = self.cell_types[cell_type]['phenotype']['cycle']
+        cycle.pop('phase_durations', None)
+        cycle.pop('phase_transition_rates', None)
+
         # Initialize transition_rates if not present
         if 'transition_rates' not in self.cell_types[cell_type]['phenotype']['cycle']:
             self.cell_types[cell_type]['phenotype']['cycle']['transition_rates'] = []
@@ -757,7 +762,16 @@ class CellTypeModule(BaseModule):
         
         cell_defs_elem = self._create_element(parent, "cell_definitions")
         
-        for name, cell_type in self.cell_types.items():
+        # PhysiCell's existing default occupies native index zero. Keep its XML
+        # pre-index consistent without renumbering or changing stored order.
+        ordered = list(self.cell_types.items())
+        defaults = [item for item in ordered if item[0] == 'default' or item[1].get('ID') == 0]
+        if len(defaults) > 1:
+            raise ValueError('Ambiguous native default cell')
+        if defaults:
+            ordered.remove(defaults[0])
+            ordered.insert(0, defaults[0])
+        for name, cell_type in ordered:
             cell_def_elem = self._create_element(cell_defs_elem, "cell_definition")
             cell_def_elem.set("name", name)
             cell_def_elem.set("ID", str(cell_type['ID']))
@@ -1947,12 +1961,22 @@ class CellTypeModule(BaseModule):
             if child.tag == 'time_stochasticity':
                 self._config.physiboss._validate_nonnegative_setting(child.text, child.tag)
                 settings_data[child.tag] = float(child.text)
-            elif child.tag in ['intracellular_dt', 'scaling', 'start_time']:
+            elif child.tag in ['intracellular_dt', 'scaling', 'start_time', 'time_tick']:
                 if child.text and child.text.strip():
                     try:
                         settings_data[child.tag] = float(child.text.strip())
                     except ValueError:
                         settings_data[child.tag] = child.text.strip()
+            elif child.tag == 'discrete_time':
+                settings_data['discrete_time'] = (child.text or '').strip().lower() in ('true', '1', 'yes')
+            elif child.tag == 'parameters':
+                parameters = {}
+                for parameter in child.findall('parameter'):
+                    name = parameter.get('intracellular_name', parameter.get('name'))
+                    if name is None:
+                        raise ValueError('MaBoSS parameter requires intracellular_name or legacy name')
+                    parameters[name] = float(parameter.text)
+                settings_data['parameters'] = parameters
             elif child.tag == 'inheritance':
                 # Parse inheritance settings
                 inheritance_data = {}
