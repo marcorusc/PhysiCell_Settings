@@ -97,13 +97,11 @@ stock PhysiCell does not read those geometry elements without custom code.
 physicell-config-test
 physicell-config-test PhysiCell_settings.xml
 python -m pytest -q tests
-python audit/reproduce_findings.py
 ```
 
 `validate()` returns configuration errors and rule-name warnings.
 
 
-See [contribution guidance](CONTRIBUTING.md), the
-[audit](docs/audit-2026-12-23.md), and [API reference](docs/api_reference.md).
+See [contribution guidance](CONTRIBUTING.md) and the [API reference](docs/api_reference.md).
 Published distribution and runtime metadata currently identify the license as
 GPLv3; see [LICENSE](LICENSE).
