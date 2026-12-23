@@ -43,9 +43,33 @@ class AuditRegressions(unittest.TestCase):
                 cfg.generate_xml()
                 self.assertEqual(phenotype[section][field]["default"], 0.7)
 
+    def test_A02_preserve_motility_options(self):
+        cfg = self.config()
+        cfg.cell_types.set_motility("cell", enabled=True)
+        cfg.cell_types.set_chemotaxis("cell", "oxygen", direction=-1)
+        expected = copy.deepcopy(self.phenotype(cfg)["motility"])
+        self.assertEqual(self.phenotype(self.roundtrip(cfg))["motility"], expected)
 
+    def test_A02_preserve_advanced_chemotaxis(self):
+        cfg = self.config()
+        cfg.cell_types.set_advanced_chemotaxis(
+            "cell", {"oxygen": 0.7}, normalize_each_gradient=True)
+        expected = copy.deepcopy(self.phenotype(cfg)["motility"]["advanced_chemotaxis"])
+        actual = self.phenotype(self.roundtrip(cfg))["motility"]["advanced_chemotaxis"]
+        self.assertEqual(actual, expected)
 
+    def test_A03_preserve_adhesion_affinities(self):
+        cfg = self.config()
+        cfg.cell_types.set_cell_adhesion_affinities("cell", {"cell": 0.17})
+        actual = self.phenotype(self.roundtrip(cfg))["mechanics"]["cell_adhesion_affinities"]
+        self.assertEqual(actual, {"cell": 0.17})
 
+    def test_A03_preserve_mechanics_options(self):
+        cfg = self.config()
+        option = self.phenotype(cfg)["mechanics"]["options"]["set_relative_equilibrium_distance"]
+        option.update(enabled=True, value=2.5)
+        actual = self.phenotype(self.roundtrip(cfg))["mechanics"]["options"]
+        self.assertEqual(actual["set_relative_equilibrium_distance"], option)
 
 
 

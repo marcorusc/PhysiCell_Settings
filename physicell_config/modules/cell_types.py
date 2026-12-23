@@ -505,6 +505,8 @@ class CellTypeModule(BaseModule):
             Keyword arguments. Valid keys:
             ``cell_cell_adhesion_strength``,
             ``cell_cell_repulsion_strength``,
+            ``cell_BM_adhesion_strength``,
+            ``cell_BM_repulsion_strength``,
             ``relative_maximum_adhesion_distance``,
             ``attachment_elastic_constant``,
             ``attachment_rate``,
@@ -523,6 +525,8 @@ class CellTypeModule(BaseModule):
 
         valid_keys = {
             'cell_cell_adhesion_strength',
+            'cell_BM_adhesion_strength',
+            'cell_BM_repulsion_strength',
             'cell_cell_repulsion_strength',
             'relative_maximum_adhesion_distance',
             'attachment_elastic_constant',
@@ -1001,6 +1005,10 @@ class CellTypeModule(BaseModule):
                     self._create_element(options_elem, option, str(value).lower())
         
         # Additional mechanics parameters
+        for parameter in ('cell_BM_adhesion_strength', 'cell_BM_repulsion_strength'):
+            if parameter in mechanics:
+                element = self._create_element(mechanics_elem, parameter, mechanics[parameter])
+                element.set('units', 'micron/min')
         if 'attachment_elastic_constant' in mechanics:
             elem = self._create_element(mechanics_elem, "attachment_elastic_constant", mechanics['attachment_elastic_constant'])
             elem.set("units", "1/min")
@@ -1108,6 +1116,9 @@ class CellTypeModule(BaseModule):
     def _add_cell_interactions_xml(self, parent: ET.Element, interactions: Dict[str, Any]) -> None:
         """Add cell interactions XML elements."""
         interactions_elem = self._create_element(parent, "cell_interactions")
+        for name, value in interactions.get('legacy_parameters', {}).items():
+            element = self._create_element(interactions_elem, name, value)
+            element.set('units', '1/min')
         
         # Phagocytosis rates
         if 'apoptotic_phagocytosis_rate' in interactions:
@@ -1427,6 +1438,16 @@ class CellTypeModule(BaseModule):
                                 death_data[model_name][param_name] = value
                 
                 # Parse phase durations
+                rates = model_elem.find('phase_transition_rates')
+                if rates is not None:
+                    death_data[model_name].pop('phase_durations', None)
+                    death_data[model_name]['phase_transition_rates'] = [
+                        {'start_index': int(element.get('start_index')),
+                         'end_index': int(element.get('end_index')),
+                         'rate': float(element.text),
+                         'fixed_duration': element.get('fixed_duration', 'false').lower() in ('true', '1')}
+                        for element in rates.findall('rate')
+                    ]
                 phase_elem = model_elem.find('phase_durations')
                 if phase_elem is not None:
                     durations = []
@@ -1443,6 +1464,7 @@ class CellTypeModule(BaseModule):
                         except ValueError:
                             pass
                     if durations:
+                        death_data[model_name].pop('phase_transition_rates', None)
                         death_data[model_name]['phase_durations'] = durations
     
     def _parse_volume(self, volume_data: Dict[str, Any], volume_elem: ET.Element) -> None:
@@ -1460,6 +1482,8 @@ class CellTypeModule(BaseModule):
         # Define which fields are simple numeric values vs complex structures
         simple_numeric_fields = {
             'cell_cell_adhesion_strength',
+            'cell_BM_adhesion_strength',
+            'cell_BM_repulsion_strength',
             'cell_cell_repulsion_strength', 
             'relative_maximum_adhesion_distance',
             'attachment_elastic_constant',
@@ -1469,7 +1493,7 @@ class CellTypeModule(BaseModule):
         }
         
         for child in mechanics_elem:
-            if child.tag in mechanics_data and child.text and child.text.strip():
+            if child.tag in simple_numeric_fields and child.text and child.text.strip():
                 # Only try to parse as float if it's a known simple numeric field
                 if child.tag in simple_numeric_fields:
                     try:
@@ -1477,10 +1501,22 @@ class CellTypeModule(BaseModule):
                     except ValueError:
                         # Skip invalid numeric values
                         pass
-            elif child.tag in ['cell_adhesion_affinities', 'options']:
-                # Skip complex structure fields that only contain whitespace
-                # These would need special parsing logic
-                pass
+        affinities = mechanics_elem.find('cell_adhesion_affinities')
+        if affinities is not None:
+            mechanics_data['cell_adhesion_affinities'] = {
+                element.get('name'): float(element.text)
+                for element in affinities.findall('cell_adhesion_affinity')
+            }
+        options = mechanics_elem.find('options')
+        if options is not None:
+            for element in options:
+                if element.get('enabled') is not None:
+                    mechanics_data['options'][element.tag] = {
+                        'enabled': self._safe_get_attrib(element, 'enabled', False, bool),
+                        'value': float(element.text),
+                    }
+                elif element.text:
+                    mechanics_data['options'][element.tag] = element.text.strip().lower() in ('true', '1', 'yes')
     
     def _parse_motility(self, motility_data: Dict[str, Any], motility_elem: ET.Element) -> None:
         """Parse motility parameters."""
@@ -1494,6 +1530,30 @@ class CellTypeModule(BaseModule):
                 except ValueError:
                     # Skip invalid values
                     pass
+        options = motility_elem.find('options')
+        if options is None:
+            return
+        for field in ('enabled', 'use_2D'):
+            if options.find(field) is not None:
+                motility_data[field] = self._safe_get_text(options, field, False, bool)
+        chemotaxis = options.find('chemotaxis')
+        if chemotaxis is not None:
+            data = motility_data.setdefault('chemotaxis', {})
+            for field, value_type in (('enabled', bool), ('substrate', str), ('direction', int)):
+                if chemotaxis.find(field) is not None:
+                    data[field] = self._safe_get_text(chemotaxis, field, data.get(field), value_type)
+        advanced = options.find('advanced_chemotaxis')
+        if advanced is not None:
+            data = motility_data.setdefault('advanced_chemotaxis', {})
+            for field in ('enabled', 'normalize_each_gradient'):
+                if advanced.find(field) is not None:
+                    data[field] = self._safe_get_text(advanced, field, False, bool)
+            sensitivities = advanced.find('chemotactic_sensitivities')
+            if sensitivities is not None:
+                data['chemotactic_sensitivities'] = {
+                    element.get('substrate'): float(element.text)
+                    for element in sensitivities.findall('chemotactic_sensitivity')
+                }
     
     def _parse_secretion(self, secretion_data: Dict[str, Any], secretion_elem: ET.Element) -> None:
         """Parse secretion parameters."""
@@ -1520,6 +1580,22 @@ class CellTypeModule(BaseModule):
         Reverses ``_add_cell_interactions_xml``. Fields not present in the XML
         retain their template defaults in ``interactions_data``.
         """
+        for field in ('dead_phagocytosis_rate', 'damage_rate'):
+            element = interactions_elem.find(field)
+            if element is not None and element.text:
+                interactions_data.setdefault('legacy_parameters', {})[field] = float(element.text)
+        legacy_dead = interactions_elem.find('dead_phagocytosis_rate')
+        if legacy_dead is not None:
+            # PhysiCell 1.14.2 initializes all three rates from the old field,
+            # then applies any explicit modern overrides. Do not let template
+            # zeros override a nonzero imported legacy rate on standard export.
+            for field in ('apoptotic_phagocytosis_rate', 'necrotic_phagocytosis_rate',
+                          'other_dead_phagocytosis_rate'):
+                interactions_data[field] = float(legacy_dead.text)
+        if interactions_elem.find('damage_rate') is not None and interactions_elem.find('attack_damage_rate') is None:
+            # The released reader ignores legacy cell_interactions/damage_rate;
+            # its unconditional read of absent attack_damage_rate yields zero.
+            interactions_data['attack_damage_rate'] = 0.0
         # Scalar phagocytosis / attack rates
         scalar_fields = (
             'apoptotic_phagocytosis_rate',
