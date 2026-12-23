@@ -191,3 +191,26 @@ def test_merge_reserves_retained_ids(kind, reverse, retained_id):
         with pytest.raises(XMLLoadingError):
             patch('<%s name="B" ID="%d"/>' % (tag, bad_id))
         assert cfg.generate_xml() == before
+
+
+@pytest.mark.parametrize('behavior', [' uptake', ' secretion', ' secretion target', ' export'])
+def test_physiboss_output_guards_substrate_removal(behavior):
+    cfg = PhysiCellConfig()
+    cfg.substrates.add_substrate('oxygen')
+    cfg.substrates.add_substrate('oxygen2')
+    cfg.cell_types.add_cell_type('A')
+    cfg.physiboss.add_intracellular_model('A', bnd_filename='a.bnd', cfg_filename='a.cfg')
+    cfg.physiboss.add_intracellular_output('A', 'oxygen' + behavior, 'X', value=1)
+    before = cfg.generate_xml()
+    rules = cfg.cell_rules.get_rules()
+    with pytest.raises(ValueError, match='oxygen'):
+        cfg.substrates.remove_substrate('oxygen')
+    assert cfg.generate_xml() == before
+    assert cfg.cell_rules.get_rules() == rules
+    maps = cfg.cell_types.cell_types['A']['phenotype']['intracellular']['mapping']
+    maps['outputs'][0]['physicell_name'] = 'oxygen2' + behavior
+    cfg.substrates.remove_substrate('oxygen')
+    phenotype = cfg.cell_types.cell_types['A']['phenotype']
+    assert 'oxygen' not in phenotype['secretion']
+    assert 'oxygen' not in phenotype['motility']['advanced_chemotaxis']['chemotactic_sensitivities']
+    assert 'oxygen2' in cfg.substrates.get_substrates()

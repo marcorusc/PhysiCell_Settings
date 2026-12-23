@@ -106,6 +106,7 @@ class SubstrateModule(BaseModule):
         """Remove a substrate, rejecting active model dependencies."""
         if name not in self.substrates:
             return
+        behaviors = {name + suffix for suffix in (' secretion', ' uptake', ' export', ' secretion target')}
         for cell_name, cell in self._config.cell_types.cell_types.items():
             phenotype = cell['phenotype']
             motility = phenotype['motility']
@@ -117,9 +118,11 @@ class SubstrateModule(BaseModule):
             if raw is not None:
                 maps = [element.attrib for element in raw.findall('map')]
             inputs = intracellular.get('mapping', {}).get('inputs', [])
+            outputs = intracellular.get('mapping', {}).get('outputs', [])
             if ((basic.get('enabled') and basic.get('substrate') == name)
                     or (advanced.get('enabled') and name in advanced.get('chemotactic_sensitivities', {}))
                     or any(item.get('PC_substrate') == name for item in maps)
+                    or any(item.get('physicell_name') in behaviors for item in outputs)
                     or any(item.get('physicell_name') in (name, 'intracellular ' + name) for item in inputs)):
                 raise ValueError(f"Substrate '{name}' is referenced by cell '{cell_name}'")
         behaviors = {name + suffix for suffix in (' secretion', ' uptake', ' export', ' secretion target')}
