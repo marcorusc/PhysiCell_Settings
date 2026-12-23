@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 IDENTITY_ATTRIBUTES = ('name', 'ID', 'code', 'index', 'start_index', 'end_index',
                        'substrate', 'PC_substrate', 'PC_custom_data', 'PC_phenotype',
-                       'intracellular_name', 'type')
+                       'physicell_name', 'intracellular_name', 'type')
 
 
 def capture_layout(template):

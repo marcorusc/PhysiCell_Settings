@@ -98,3 +98,32 @@ def test_legacy_interactions_keep_effective_rates_on_standard_export():
     assert float(result.findtext('other_dead_phagocytosis_rate')) == 0.2
     assert float(result.findtext('dead_phagocytosis_rate')) == 0.2
     assert float(result.findtext('attack_damage_rate')) == 0
+
+
+@pytest.mark.parametrize('kind', ['input', 'output'])
+@pytest.mark.parametrize('reverse', [False, True])
+def test_layout_uses_both_physiboss_mapping_identities(kind, reverse):
+    cfg = PhysiCellConfig()
+    cfg.cell_types.add_cell_type('cell')
+    cfg.physiboss.add_intracellular_model('cell')
+    names = ['apoptosis', 'migration speed'] if kind == 'output' else ['oxygen', 'pressure']
+    if reverse:
+        names.reverse()
+    add = cfg.physiboss.add_intracellular_output if kind == 'output' else cfg.physiboss.add_intracellular_input
+    setting = 'value' if kind == 'output' else 'threshold'
+    for name, value in zip(names, [3, 7]):
+        add('cell', name, 'X', **{setting: value})
+    template = ET.fromstring(cfg.generate_xml())
+    container = template.find('.//intracellular/mapping')
+    container.remove(container.findall(kind)[0])
+    cfg.use_xml_layout(template)
+    result = ET.fromstring(cfg.generate_xml()).findall('.//intracellular/mapping/' + kind)
+    assert len(result) == 1
+    assert result[0].get('physicell_name') == names[1]
+    assert float(result[0].findtext('settings/' + setting)) == 7
+    container.find(kind).set('physicell_name', 'missing target')
+    cfg.use_xml_layout(template)
+    with pytest.raises(ValueError, match='missing target'):
+        cfg.generate_xml()
+    cfg.use_xml_layout(None)
+    assert len(ET.fromstring(cfg.generate_xml()).findall('.//mapping/' + kind)) == 2
