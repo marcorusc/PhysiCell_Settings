@@ -118,12 +118,10 @@ class PhysiCellConfig:
             filename: Path to XML file
             merge: If True, merge with existing config. If False, replace.
         """
-        if not merge:
-            # Reset to default state before loading
-            self._reset_to_defaults()
-            
-        loader = XMLLoader(self)
+        candidate = self.copy() if merge else type(self)()
+        loader = XMLLoader(candidate)
         loader.load_from_file(filename)
+        self._adopt(candidate)
     
     def validate_xml_file(self, filename: Union[str, Path]) -> Tuple[bool, str]:
         """Validate that an XML file is a valid PhysiCell configuration.
@@ -144,12 +142,10 @@ class PhysiCellConfig:
             xml_content: XML configuration as string
             merge: If True, merge with existing config. If False, replace.
         """
-        if not merge:
-            # Reset to default state before loading
-            self._reset_to_defaults()
-            
-        loader = XMLLoader(self)
+        candidate = self.copy() if merge else type(self)()
+        loader = XMLLoader(candidate)
         loader.load_from_string(xml_content)
+        self._adopt(candidate)
         
     def copy(self) -> 'PhysiCellConfig':
         """Create deep copy of configuration.

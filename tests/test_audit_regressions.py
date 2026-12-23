@@ -54,6 +54,19 @@ class AuditRegressions(unittest.TestCase):
 
 
 
+    def test_A08_failed_load_keeps_existing_state(self):
+        for failure in ("missing_file", "malformed_xml"):
+            with self.subTest(failure=failure):
+                cfg = self.config()
+                before = cfg.generate_xml()
+                if failure == "missing_file":
+                    with tempfile.TemporaryDirectory() as directory:
+                        with self.assertRaises(FileNotFoundError):
+                            cfg.load_xml(Path(directory) / "missing.xml")
+                else:
+                    with self.assertRaises(XMLLoadingError):
+                        cfg.load_xml_string("<broken")
+                self.assertEqual(cfg.generate_xml(), before)
 
 
     def test_A10_copy_preserves_in_memory_rules(self):
