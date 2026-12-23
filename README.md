@@ -5,8 +5,7 @@ with SBML/LibRoadRunner integration in development. The base package uses only
 Python's standard library and supports Python 3.8 and later.
 
 [Documentation](https://marcorusc.github.io/PhysiCell_Settings/) ·
-[PyPI](https://pypi.org/project/physicell-settings/) ·
-[Implementation plan](docs/implementation-plan.md)
+[PyPI](https://pypi.org/project/physicell-settings/)
 
 ## Installation
 
@@ -141,7 +140,6 @@ physicell-config-test
 physicell-config-test PhysiCell_settings.xml
 physicell-config-test PhysiCell_settings.xml --sbml-files --project-dir .
 python -m pytest -q tests
-python audit/reproduce_findings.py
 ```
 
 `validate()` returns configuration errors and rule-name warnings. SBML file
@@ -152,11 +150,6 @@ The [upstream ODE energy regression](docs/ode-energy-equivalence.md) reconstruct
 the complete released example through Python and provides an opt-in native
 runner and manual CI workflow to compare its full simulation trajectory.
 
-See [contribution guidance](CONTRIBUTING.md), the
-[audit](docs/audit-2026-12-23.md), and [API reference](docs/api_reference.md).
-Published distribution and runtime metadata currently identify the license as
-GPLv3. The short [LICENSE](LICENSE) notice includes additional terms; reconciling
-those terms and the full license text requires a maintainer decision before release.
-No release version has been assigned to these changes (0.7.0 remains a proposal).
-The [review resolution](docs/review-resolution-2026-12-23.md) distinguishes local
-verification, PR CI, historical simulation evidence and pending Studio checks.
+See [contribution guidance](CONTRIBUTING.md) and the [API reference](docs/api_reference.md).
+Published distribution and runtime metadata identify the license as GPLv3;
+see [LICENSE](LICENSE).

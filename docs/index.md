@@ -2,8 +2,7 @@
 
 Construct and edit PhysiCell and PhysiBoSS settings from Python. The base
 installation uses only the standard library; optional SBML/LibRoadRunner
-features are implemented on the unreleased review branches. Published package
-and runtime metadata remain at 0.6.3; 0.7.0 is only a proposed next version.
+features are under development for the next release.
 
 ```python
 from physicell_config import PhysiCellConfig
@@ -19,11 +18,8 @@ Start with the [public API guide](API.md) and [advanced features](AdvancedFeatur
 For SBML see [RoadRunner configuration and authoring](SBML.md). The
 [generated API reference](api_reference.md) lists the current interfaces.
 
-The [implementation plan](implementation-plan.md) records completed development
-work and remaining native interoperability checks. The
-[December 2026 audit](audit-2026-12-23.md) is the historical baseline.
+See [runtime compatibility](SBML.md#runtime-compatibility-boundaries) for the
+supported XML formats and PhysiCell addon requirements.
 
-See the [external review resolution](review-resolution-2026-12-23.md) for verified
-fixes and current checks. Routine PR CI and local native evidence are separate:
-the manual native workflow has not run remotely. Studio 2.48.0 open/save/reopen
-and the maintainer's license decision remain release prerequisites.
+The [ODE energy example](ode-energy-equivalence.md) reconstructs a released
+PhysiCell intracellular model and explains how to compare native simulations.
