@@ -307,6 +307,15 @@ class PhysiBoSSModule(BaseModule):
                 self._create_element(settings_elem, "scaling", settings['scaling'])
             if 'start_time' in settings:
                 self._create_element(settings_elem, "start_time", settings['start_time'])
+            if 'parameters' in settings:
+                parameters_elem = self._create_element(settings_elem, 'parameters')
+                for name, value in settings['parameters'].items():
+                    element = self._create_element(parameters_elem, 'parameter', value)
+                    element.set('intracellular_name', name)
+            if 'discrete_time' in settings:
+                self._create_element(settings_elem, 'discrete_time', str(settings['discrete_time']).lower())
+            if 'time_tick' in settings:
+                self._create_element(settings_elem, 'time_tick', settings['time_tick'])
             if 'inheritance' in settings:
                 inheritance_elem = self._create_element(settings_elem, "inheritance")
                 inheritance_elem.set("global", str(settings['inheritance'].get('global', False)))

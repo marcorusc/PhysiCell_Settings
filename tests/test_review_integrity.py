@@ -487,3 +487,37 @@ def test_rejected_cycle_rate_preserves_durations_and_reverse_switch(rate, fixed)
     cycle = ET.fromstring(cfg.generate_xml()).find('.//cycle')
     assert cycle.find('phase_transition_rates') is None
     assert float(cycle.findtext('phase_durations/duration')) == 0
+
+
+@pytest.mark.parametrize('discrete', [True, False])
+@pytest.mark.parametrize('identifier', ['intracellular_name="$k"', 'name="$k"', 'name="$ignored" intracellular_name="$k"'])
+def test_maboss_native_parameters_and_discrete_time_roundtrip(discrete, identifier):
+    xml = '<cell_definition name="default" ID="0"><phenotype><intracellular type="maboss"><bnd_filename>A.bnd</bnd_filename><cfg_filename>A.cfg</cfg_filename><settings><parameters><parameter %s>0.25</parameter><parameter intracellular_name="$zero">0</parameter></parameters><discrete_time>%s</discrete_time><time_tick>0.5</time_tick></settings></intracellular></phenotype></cell_definition>' % (identifier, str(discrete).lower())
+    cfg = load_cells(xml)
+    cfg.cell_types.set_motility('default', speed=4)
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="default"><phenotype><intracellular type="maboss"><settings><scaling>0.75</scaling></settings></intracellular></phenotype></cell_definition></cell_definitions></PhysiCell_settings>', merge=True)
+    for _ in range(2):
+        before = copy.deepcopy(cfg.cell_types.cell_types)
+        result = cfg.generate_xml()
+        settings = ET.fromstring(result).find('.//intracellular/settings')
+        parameters = {node.get('intracellular_name'): float(node.text) for node in settings.findall('parameters/parameter')}
+        assert parameters == {'$k': 0.25, '$zero': 0}
+        assert settings.findtext('discrete_time') == str(discrete).lower()
+        assert float(settings.findtext('time_tick')) == 0.5
+        assert float(settings.findtext('scaling')) == 0.75
+        assert cfg.cell_types.cell_types == before
+        cfg = PhysiCellConfig.from_xml_string(result)
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="child" parent_type="default"><phenotype><intracellular type="maboss"><bnd_filename>B.bnd</bnd_filename><cfg_filename>B.cfg</cfg_filename></intracellular></phenotype></cell_definition></cell_definitions></PhysiCell_settings>', merge=True)
+    child = ET.fromstring(cfg.generate_xml()).find(".//cell_definition[@name='child']/phenotype/intracellular/settings")
+    assert child.find('parameters') is None
+    assert child.find('discrete_time') is None
+    assert child.find('time_tick') is None
+
+
+@pytest.mark.parametrize('field', ['', '<discrete_time>false</discrete_time>', '<time_tick>0.25</time_tick>'])
+def test_maboss_discrete_fields_are_not_invented(field):
+    cfg = load_cells('<cell_definition name="default" ID="0"><phenotype><intracellular type="maboss"><bnd_filename>A.bnd</bnd_filename><cfg_filename>A.cfg</cfg_filename><settings>' + field + '</settings></intracellular></phenotype></cell_definition>')
+    settings = ET.fromstring(cfg.generate_xml()).find('.//intracellular/settings')
+    assert (settings.find('discrete_time') is not None) == ('discrete_time' in field)
+    assert (settings.find('time_tick') is not None) == ('time_tick' in field)
+    assert settings.find('parameters') is None

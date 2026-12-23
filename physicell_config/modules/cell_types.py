@@ -1957,12 +1957,22 @@ class CellTypeModule(BaseModule):
             if child.tag == 'time_stochasticity':
                 self._config.physiboss._validate_nonnegative_setting(child.text, child.tag)
                 settings_data[child.tag] = float(child.text)
-            elif child.tag in ['intracellular_dt', 'scaling', 'start_time']:
+            elif child.tag in ['intracellular_dt', 'scaling', 'start_time', 'time_tick']:
                 if child.text and child.text.strip():
                     try:
                         settings_data[child.tag] = float(child.text.strip())
                     except ValueError:
                         settings_data[child.tag] = child.text.strip()
+            elif child.tag == 'discrete_time':
+                settings_data['discrete_time'] = (child.text or '').strip().lower() in ('true', '1', 'yes')
+            elif child.tag == 'parameters':
+                parameters = {}
+                for parameter in child.findall('parameter'):
+                    name = parameter.get('intracellular_name', parameter.get('name'))
+                    if name is None:
+                        raise ValueError('MaBoSS parameter requires intracellular_name or legacy name')
+                    parameters[name] = float(parameter.text)
+                settings_data['parameters'] = parameters
             elif child.tag == 'inheritance':
                 # Parse inheritance settings
                 inheritance_data = {}

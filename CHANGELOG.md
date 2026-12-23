@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Fixed
+- Emit the native default cell first without renumbering other cells or changing
+  stored order, preserving interaction target indices in PhysiCell.
+- Clear obsolete cycle durations when selecting rates through Python edits.
+- Preserve explicit MaBoSS parameters, legacy parameter identifiers and discrete
+  time settings through full imports, partial edits and repeated exports.
 - Reset complete MaBoSS imports to native solver defaults while preserving
   omitted fields in intentional patches; diagnose missing model filenames.
 - Export Boolean MaBoSS mutations and initial node values numerically.
