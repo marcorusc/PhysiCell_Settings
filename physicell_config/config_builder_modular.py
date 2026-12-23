@@ -386,6 +386,14 @@ class PhysiCellConfig:
         if self._xml_layout is not None:
             root = apply_layout(root, self._xml_layout)
 
+        # Check the final shape: layouts/attribute selection must not undo native ordering.
+        cells = root.findall('./cell_definitions/cell_definition')
+        defaults = [cell for cell in cells if cell.get('name') == 'default' or cell.get('ID') == '0']
+        if len(defaults) > 1:
+            raise ValueError('Final XML has ambiguous native default cells')
+        if defaults and cells[0] is not defaults[0]:
+            raise ValueError("Final XML must emit the native default cell '%s' first; adjust the XML layout" % defaults[0].get('name'))
+
         # Convert to pretty XML string
         rough_string = ET.tostring(root, 'unicode')
         reparsed = minidom.parseString(rough_string)

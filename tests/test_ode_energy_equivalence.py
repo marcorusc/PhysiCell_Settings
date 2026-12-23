@@ -127,3 +127,24 @@ def test_layout_uses_both_physiboss_mapping_identities(kind, reverse):
         cfg.generate_xml()
     cfg.use_xml_layout(None)
     assert len(ET.fromstring(cfg.generate_xml()).findall('.//mapping/' + kind)) == 2
+
+
+@pytest.mark.parametrize('name,identity', [('default', '0'), ('default', '5'), ('base', '0')])
+@pytest.mark.parametrize('unsafe', [False, True])
+def test_layout_cannot_restore_native_default_after_other_cells(name, identity, unsafe):
+    cfg = PhysiCellConfig.from_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="B" ID="7"/><cell_definition name="%s" ID="%s"/></cell_definitions></PhysiCell_settings>' % (name, identity))
+    cfg.cell_types.set_attack_rate('B', name, 0.7)
+    template = ET.fromstring(cfg.generate_xml())
+    cells = template.find('cell_definitions')
+    if unsafe:
+        child = cells.find("cell_definition[@name='B']")
+        cells.remove(child)
+        cells.insert(0, child)
+    cfg.use_xml_layout(template)
+    if unsafe:
+        with pytest.raises(ValueError, match='default.*first'):
+            cfg.generate_xml()
+    else:
+        result = ET.fromstring(cfg.generate_xml()).findall('./cell_definitions/cell_definition')
+        assert [(node.get('name'), node.get('ID')) for node in result] == [(name, identity), ('B', '7')]
+        assert float(result[1].findtext(".//attack_rate[@name='%s']" % name)) == 0.7
