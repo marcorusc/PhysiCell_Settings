@@ -322,3 +322,43 @@ def test_cycle_model_and_representation_changes_discard_incompatible_entries():
     assert [(e.get('start_index'),e.get('end_index')) for e in node.findall('.//rate')] == [('0','0')]
     fresh = load_cells('<cell_definition name="default" ID="0"><phenotype><cycle code="999" name="custom"><phase_transition_rates><rate start_index="2" end_index="3">0.9</rate></phase_transition_rates></cycle></phenotype></cell_definition>')
     assert len(ET.fromstring(fresh.generate_xml()).findall('.//cycle/phase_transition_rates/rate')) == 1
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+@pytest.mark.parametrize('merge', [False, True])
+@pytest.mark.parametrize('default_id', ['', ' ID="5"'])
+def test_native_default_identity_reserved_before_allocation(reverse, merge, default_id):
+    parts = ['<cell_definition name="default"%s/>' % default_id, '<cell_definition name="B"/>']
+    if reverse:
+        parts.reverse()
+    xml = '<PhysiCell_settings><cell_definitions>' + ''.join(parts) + '</cell_definitions></PhysiCell_settings>'
+    cfg = PhysiCellConfig()
+    if merge:
+        cfg.cell_types.add_cell_type('default')
+        cfg.cell_types.cell_types['default']['ID'] = 5 if default_id else 0
+    cfg.load_xml_string(xml, merge=merge)
+    ids = {name: row['ID'] for name, row in cfg.cell_types.cell_types.items()}
+    assert ids['default'] == (5 if default_id else 0)
+    assert ids['B'] not in (0, ids['default'])
+    for _ in range(2):
+        cfg = PhysiCellConfig.from_xml_string(cfg.generate_xml())
+        assert {name: row['ID'] for name, row in cfg.cell_types.cell_types.items()} == ids
+
+
+def test_api_rejects_two_native_default_identities_atomically():
+    cfg = PhysiCellConfig()
+    cfg.cell_types.add_cell_type('A')
+    before = copy.deepcopy(cfg.cell_types.cell_types)
+    xml = cfg.generate_xml()
+    with pytest.raises(ValueError, match='default'):
+        cfg.cell_types.add_cell_type('default')
+    assert cfg.cell_types.cell_types == before
+    assert cfg.generate_xml() == xml
+
+
+def test_merge_rejects_explicit_zero_beside_named_default_atomically():
+    cfg = load_cells('<cell_definition name="default" ID="5"/><cell_definition name="A" ID="8"/>')
+    before = cfg.generate_xml()
+    with pytest.raises(XMLLoadingError, match='default'):
+        cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="B" ID="0"/></cell_definitions></PhysiCell_settings>', merge=True)
+    assert cfg.generate_xml() == before

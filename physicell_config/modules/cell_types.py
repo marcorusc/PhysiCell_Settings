@@ -36,9 +36,9 @@ class CellTypeModule(BaseModule):
             phenotype defaults and optional intracellular settings used to
             populate the new cell type.
         """
-        cell_id = self.cell_types.get(name, {}).get('ID')
-        if cell_id is None:
-            cell_id = max((data.get('ID', -1) for data in self.cell_types.values()), default=-1) + 1
+        identities = {key: row['ID'] for key, row in self.cell_types.items()}
+        identities.setdefault(name, None)
+        cell_id = self._allocate_ids(identities)[name]
         self.cell_types[name] = {
             'name': name,
             'ID': cell_id,
@@ -1251,6 +1251,32 @@ class CellTypeModule(BaseModule):
             else:
                 self._create_element(custom_data_elem, key, value)
     
+    @staticmethod
+    def _allocate_ids(identities):
+        """Resolve explicit identities and the native default alias atomically."""
+        identities = dict(identities)
+        explicit = [value for value in identities.values() if value is not None]
+        if any(value < 0 for value in explicit):
+            raise ValueError('Cell IDs must be non-negative')
+        if len(explicit) != len(set(explicit)):
+            raise ValueError('Cell IDs must be unique')
+        defaults = {name for name, value in identities.items() if name == 'default' or value == 0}
+        if len(defaults) > 1:
+            raise ValueError('Ambiguous native default cell: ' + ', '.join(sorted(defaults)))
+        reserved = set(explicit)
+        if 'default' in identities:
+            if identities['default'] is None:
+                identities['default'] = 0
+            reserved.add(0)
+        for name, value in identities.items():
+            if value is None:
+                value = 0
+                while value in reserved:
+                    value += 1
+                identities[name] = value
+                reserved.add(value)
+        return identities
+
     def load_from_xml(self, xml_element: Optional[ET.Element], merge: bool = False) -> None:
         """Load cell type definitions from XML element.
         
@@ -1260,24 +1286,20 @@ class CellTypeModule(BaseModule):
         if xml_element is None:
             return
             
-        if not merge:
-            self.cell_types = {}
         incoming = {}
         for element in xml_element.findall('cell_definition'):
             name = element.get('name')
             if not name or name in incoming:
                 raise ValueError('Cell definitions must have unique nonempty names')
             incoming[name] = element
-        order = list(self.cell_types) + [name for name in incoming if name not in self.cell_types]
-        reserved = {data['ID'] for name, data in self.cell_types.items() if name not in incoming or incoming[name].get('ID') is None}
-        reserved.update(int(element.get('ID')) for element in incoming.values() if element.get('ID') is not None)
-        default_candidates = {name for name, element in incoming.items()
-                              if name == 'default' or element.get('ID') == '0'}
-        default_candidates.update(name for name, data in self.cell_types.items()
-                                  if (name not in incoming or incoming[name].get('ID') is None) and (name == 'default' or data['ID'] == 0))
-        if len(default_candidates) > 1:
-            raise ValueError('Ambiguous native default cell: ' + ', '.join(sorted(default_candidates)))
-        default_name = next(iter(default_candidates), None)
+        identities = {name: row['ID'] for name, row in self.cell_types.items()} if merge else {}
+        for name, element in incoming.items():
+            identities[name] = int(element.get('ID')) if element.get('ID') is not None else identities.get(name)
+        identities = self._allocate_ids(identities)
+        order = list(identities)
+        default_name = next((name for name, value in identities.items() if name == 'default' or value == 0), None)
+        if not merge:
+            self.cell_types = {}
         resolving = set()
         resolved = set()
 
@@ -1322,18 +1344,7 @@ class CellTypeModule(BaseModule):
                 if phenotype_node is None or phenotype_node.find('intracellular') is None:
                     data['phenotype'].pop('intracellular', None)
             data.update(name=name, parent_type=parent_type or data.get('parent_type', 'default'))
-            if cell_def.get('ID') is not None:
-                cell_id = int(cell_def.get('ID'))
-            elif previous is not None:
-                cell_id = previous['ID']
-            else:
-                cell_id = 0
-                while cell_id in reserved:
-                    cell_id += 1
-            if cell_id < 0:
-                raise ValueError('Cell IDs must be non-negative')
-            data['ID'] = cell_id
-            reserved.add(cell_id)
+            data['ID'] = identities[name]
             # Parse phenotype
             phenotype_elem = cell_def.find('phenotype')
             if phenotype_elem is not None:
