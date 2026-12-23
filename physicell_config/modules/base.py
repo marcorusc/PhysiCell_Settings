@@ -10,6 +10,7 @@ instance so they can interact with each other when generating XML.
 from abc import ABC, abstractmethod
 from typing import Dict, Any, List, Optional, TYPE_CHECKING
 import xml.etree.ElementTree as ET
+import math
 
 if TYPE_CHECKING:
     from ..config_builder_modular import PhysiCellConfig
@@ -72,11 +73,11 @@ class BaseModule(ABC):
         """
         try:
             f_val = float(value)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             raise ValueError(f"{name} must be a positive number, got {value}")
             
-        if f_val <= 0:
-            raise ValueError(f"{name} must be a positive number, got {value}")
+        if isinstance(value, bool) or not math.isfinite(f_val) or f_val <= 0:
+            raise ValueError(f"{name} must be a finite positive number, got {value}")
     
     def _validate_non_negative_number(self, value: float, name: str) -> None:
         """Validate that *value* is zero or positive.
@@ -88,11 +89,11 @@ class BaseModule(ABC):
         """
         try:
             f_val = float(value)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             raise ValueError(f"{name} must be a non-negative number, got {value}")
             
-        if f_val < 0:
-            raise ValueError(f"{name} must be a non-negative number, got {value}")
+        if isinstance(value, bool) or not math.isfinite(f_val) or f_val < 0:
+            raise ValueError(f"{name} must be a finite non-negative number, got {value}")
 
     def _validate_number_in_range(self, value: float, min_val: float, max_val: float, name: str) -> None:
         """Validate that *value* is within ``min_val`` and ``max_val``.
@@ -102,7 +103,7 @@ class BaseModule(ABC):
         ValueError
             If *value* is outside the provided range or not numeric.
         """
-        if not isinstance(value, (int, float)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise ValueError(f"{name} must be a number, got {type(value).__name__}")
         if value < min_val or value > max_val:
             raise ValueError(f"{name} must be between {min_val} and {max_val}, got {value}")

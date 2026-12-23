@@ -28,6 +28,7 @@ from xml.dom import minidom
 from typing import Dict, Any, List, Optional, Tuple, Union
 import os
 import copy
+import math
 from pathlib import Path
 
 # Import modules
@@ -425,28 +426,94 @@ class PhysiCellConfig:
         if not self.cell_types.get_cell_types():
             issues.append("No cell types defined")
         
-        # Check domain bounds make sense
+        def numeric(value, path):
+            try:
+                number = float(value)
+                if isinstance(value, bool) or not math.isfinite(number):
+                    raise ValueError()
+                return number
+            except (ValueError, TypeError, OverflowError):
+                issues.append(f'{path} must be a finite number')
+                return None
+
         domain_info = self.domain.get_info()
-        if domain_info['x_min'] >= domain_info['x_max']:
-            issues.append("Domain x_min must be less than x_max")
-        if domain_info['y_min'] >= domain_info['y_max']:
-            issues.append("Domain y_min must be less than y_max")
-        if domain_info['z_min'] >= domain_info['z_max']:
-            issues.append("Domain z_min must be less than z_max")
-        
-        # Check mesh spacing is reasonable
-        if domain_info['dx'] <= 0 or domain_info['dy'] <= 0 or domain_info['dz'] <= 0:
-            issues.append("Mesh spacing must be positive")
-        
-        # Check time steps
+        for axis in ('x', 'y', 'z'):
+            lower = numeric(domain_info[axis + '_min'], 'domain.' + axis + '_min')
+            upper = numeric(domain_info[axis + '_max'], 'domain.' + axis + '_max')
+            if lower is not None and upper is not None and lower >= upper:
+                issues.append(f'Domain {axis}_min must be less than {axis}_max')
+        for field in ('dx', 'dy', 'dz'):
+            value = numeric(domain_info[field], 'domain.' + field)
+            if value is not None and value <= 0:
+                issues.append(f'{field} mesh spacing must be positive')
         options = self.options.get_options()
-        if options['dt_diffusion'] <= 0:
-            issues.append("dt_diffusion must be positive")
-        if options['dt_mechanics'] <= 0:
-            issues.append("dt_mechanics must be positive")
-        if options['dt_phenotype'] <= 0:
-            issues.append("dt_phenotype must be positive")
-        
+        for field in ('dt_diffusion', 'dt_mechanics', 'dt_phenotype', 'max_time'):
+            value = numeric(options[field], 'options.' + field)
+            if value is not None and value <= 0:
+                issues.append(f'{field} must be positive')
+        threads = options['omp_num_threads']
+        if isinstance(threads, bool) or not isinstance(threads, int) or threads < 1:
+            issues.append('omp_num_threads must be a positive integer')
+
+        def check_finite(value, path):
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    check_finite(child, f'{path}.{key}')
+            elif isinstance(value, (list, tuple)):
+                for index, child in enumerate(value):
+                    check_finite(child, f'{path}[{index}]')
+            elif isinstance(value, float) and not math.isfinite(value):
+                issues.append(f'{path} must be finite')
+
+        check_finite(self.substrates.substrates, 'substrates')
+        check_finite(self.cell_types.cell_types, 'cell_types')
+        known_substrates = set(self.substrates.substrates)
+        for name, substrate in self.substrates.substrates.items():
+            for field in ('diffusion_coefficient', 'decay_rate'):
+                try:
+                    self.substrates._validate_non_negative_number(substrate[field], field)
+                except ValueError as exc:
+                    issues.append(f"Substrate '{name}': {exc}")
+        cell_ids = [data['ID'] for data in self.cell_types.cell_types.values()]
+        substrate_ids = [data['id'] for data in self.substrates.substrates.values()]
+        if len(cell_ids) != len(set(cell_ids)):
+            issues.append('Cell IDs must be unique')
+        if len(substrate_ids) != len(set(substrate_ids)):
+            issues.append('Substrate IDs must be unique')
+        for name, data in self.cell_types.cell_types.items():
+            phenotype = data['phenotype']
+            for substrate in phenotype['secretion']:
+                if substrate not in known_substrates and substrate != 'substrate':
+                    issues.append(f"Cell '{name}' secretion references unknown substrate '{substrate}'")
+            motility = phenotype['motility']
+            basic = motility.get('chemotaxis', {})
+            if basic.get('enabled') and basic.get('substrate') not in known_substrates:
+                issues.append(f"Cell '{name}' chemotaxis references unknown substrate '{basic.get('substrate')}'")
+            advanced = motility.get('advanced_chemotaxis', {})
+            if advanced.get('enabled'):
+                for substrate in advanced.get('chemotactic_sensitivities', {}):
+                    if substrate not in known_substrates:
+                        issues.append(f"Cell '{name}' advanced chemotaxis references unknown substrate '{substrate}'")
+            containers = [phenotype['cell_interactions'].get(field, {})
+                          for field in ('attack_rates', 'fusion_rates', 'live_phagocytosis_rates')]
+            containers.append(phenotype['cell_transformations'].get('transformation_rates', {}))
+            for rates in containers:
+                for target, rate in rates.items():
+                    if target not in self.cell_types.cell_types and not (target == 'default' and rate == 0):
+                        issues.append(f"Cell '{name}' interaction references unknown cell '{target}'")
+            model = phenotype.get('intracellular', {})
+            if model.get('type') == 'maboss':
+                settings = model.get('settings', {})
+                for field in ('intracellular_dt', 'scaling', 'time_stochasticity', 'start_time'):
+                    if field in settings:
+                        validator = (self.physiboss._validate_positive_number
+                                     if field in ('intracellular_dt', 'scaling')
+                                     else self.physiboss._validate_non_negative_number)
+                        try:
+                            validator(settings[field], field)
+                        except ValueError as exc:
+                            issues.append(f"PhysiBoSS cell '{name}': {exc}")
+        issues.extend(self.cell_rules.validate_rules())
         return issues
 
 

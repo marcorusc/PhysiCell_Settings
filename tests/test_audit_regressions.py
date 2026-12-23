@@ -165,8 +165,26 @@ class AuditRegressions(unittest.TestCase):
         cfg.cell_rules.add_rule("cell", "oxygen", "increases", "apoptosis")
         self.assertEqual(cfg.copy().cell_rules.get_rules(), cfg.cell_rules.get_rules())
 
+    def test_A11_reject_nonfinite_time_steps(self):
+        for value in (float("nan"), float("inf")):
+            with self.subTest(value=value):
+                cfg = self.config()
+                with self.assertRaises(ValueError):
+                    cfg.options.set_time_steps(dt_diffusion=value)
 
+    def test_A11_validate_reports_unknown_substrates(self):
+        cfg = self.config()
+        cfg.cell_types.set_chemotaxis("cell", "missing")
+        cfg.cell_types.add_secretion("cell", "missing", secretion_rate=1)
+        self.assertTrue(cfg.validate(), "undefined substrate references were accepted")
 
+    def test_A11_rule_validation_returns_name_warnings(self):
+        cfg = self.config()
+        cfg.cell_rules.update_context_from_config(cfg)
+        with redirect_stdout(io.StringIO()):
+            cfg.cell_rules.add_rule("cell", "missing_signal", "increases", "missing_behavior")
+            warnings = cfg.cell_rules.validate_rules()
+        self.assertTrue(warnings, "unknown names only print warnings; returned list is empty")
 
     def test_A12_substrate_ids_stay_unique_after_removal(self):
         cfg = self.config()

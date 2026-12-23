@@ -137,7 +137,20 @@ def test_real_substrate_named_substrate_retains_secretion_and_sensitivity():
 
 
 
+def test_unresolved_interaction_targets_are_reported_and_not_erased():
+    cfg = config()
+    cfg.cell_types.set_attack_rate('default', 'missing', 0.7)
+    assert any("unknown cell 'missing'" in issue for issue in cfg.validate())
+    root = ET.fromstring(cfg.generate_xml())
+    assert float(root.findtext(".//attack_rate[@name='missing']")) == 0.7
 
 
+def test_validation_returns_diagnostics_for_nonnumeric_and_string_nan():
+    cfg = config()
+    cfg.domain.set_bounds('bad', 500, -500, 500)
+    cfg.options.options['dt_diffusion'] = 'nan'
+    issues = cfg.validate()
+    assert any('domain.x_min' in issue for issue in issues)
+    assert any('options.dt_diffusion' in issue for issue in issues)
 
 
