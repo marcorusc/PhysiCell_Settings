@@ -37,6 +37,7 @@ from .modules.substrates import SubstrateModule
 from .modules.cell_types import CellTypeModule
 from .modules.cell_rules import CellRulesModule
 from .modules.physiboss import PhysiBoSSModule
+from .modules.intracellular import IntracellularModule
 from .modules.options import OptionsModule
 from .modules.initial_conditions import InitialConditionsModule
 from .modules.save_options import SaveOptionsModule
@@ -59,6 +60,7 @@ class PhysiCellConfig:
         self.cell_types = CellTypeModule(self)
         self.cell_rules = CellRulesModule(self)
         self.physiboss = PhysiBoSSModule(self)
+        self.intracellular = IntracellularModule(self)
         self.options = OptionsModule(self)
         self.initial_conditions = InitialConditionsModule(self)
         self.save_options = SaveOptionsModule(self)
@@ -409,6 +411,8 @@ class PhysiCellConfig:
             'num_rules': len(self.cell_rules.get_rules()),
             'num_rulesets': len(self.cell_rules.get_rulesets()),
             'physiboss_enabled': self.physiboss.is_enabled(),
+            'roadrunner_enabled': 'roadrunner' in self.intracellular.get_backends().values(),
+            'intracellular_backends': self.intracellular.get_backends(),
             'initial_conditions': len(self.initial_conditions.get_conditions()),
             'options': self.options.get_options(),
             'save_options': self.save_options.get_save_options()

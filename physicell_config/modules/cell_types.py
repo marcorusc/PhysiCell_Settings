@@ -794,7 +794,7 @@ class CellTypeModule(BaseModule):
             
             # Intracellular (if present) - handled by PhysiBoSS module
             if 'intracellular' in cell_type['phenotype']:
-                self._config.physiboss.add_intracellular_xml(phenotype_elem, name)
+                self._config.intracellular.add_model_xml(phenotype_elem, name)
             if 'molecular' in cell_type['phenotype']:
                 phenotype_elem.append(deepcopy(cell_type['phenotype']['molecular']))
             
@@ -1815,6 +1815,10 @@ class CellTypeModule(BaseModule):
             return text
     
     def _parse_intracellular(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element) -> None:
+        """Dispatch intracellular XML without coercing backend types."""
+        self._config.intracellular.parse_model(phenotype_data, intracellular_elem)
+
+    def _parse_maboss(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element) -> None:
         """Parse the MaBoSS backend's own XML shape."""
         intracellular_data = {
             'type': intracellular_elem.get('type', 'maboss'),
@@ -1863,7 +1867,7 @@ class CellTypeModule(BaseModule):
         
         # Store in phenotype
         phenotype_data['intracellular'] = intracellular_data
-    
+
     def _parse_intracellular_settings(self, settings_data: Dict[str, Any], settings_elem: ET.Element) -> None:
         """Parse intracellular settings section."""
         # Parse simple numeric/string settings

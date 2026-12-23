@@ -3,6 +3,7 @@
 from typing import Dict, Any, List, Optional, Union
 import xml.etree.ElementTree as ET
 import math
+from copy import deepcopy
 from .base import BaseModule
 
 
@@ -268,6 +269,9 @@ class PhysiBoSSModule(BaseModule):
             return  # No intracellular model for this cell type
         
         intracellular = cell_type['phenotype']['intracellular']
+        if 'raw_xml' in intracellular:
+            parent_elem.append(deepcopy(intracellular['raw_xml']))
+            return
         intracellular_elem = self._create_element(parent_elem, "intracellular")
         intracellular_elem.set("type", intracellular.get('type', 'maboss'))
         
@@ -376,7 +380,7 @@ class PhysiBoSSModule(BaseModule):
         # intracellular sub-element inside its phenotype.
         for cell_def in xml_element.findall('cell_definition'):
             phenotype = cell_def.find('phenotype')
-            if phenotype is not None and phenotype.find('intracellular') is not None:
+            if phenotype is not None and phenotype.find("intracellular[@type='maboss']") is not None:
                 self.enabled = True
                 return
 
@@ -390,8 +394,8 @@ class PhysiBoSSModule(BaseModule):
             cell_types = self._config.cell_types.get_cell_types()
             for cell_name, cell_data in cell_types.items():
                 phenotype = cell_data.get('phenotype', {})
-                if 'intracellular' in phenotype:
+                if phenotype.get('intracellular', {}).get('type') == 'maboss':
                     return True
         
-        # Fallback to manual enabled flag
-        return self.enabled 
+        # A stale manual flag must not classify another backend as PhysiBoSS.
+        return False
