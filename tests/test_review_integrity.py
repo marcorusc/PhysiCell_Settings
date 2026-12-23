@@ -381,3 +381,35 @@ def test_legacy_secretion_target_resolves_before_defaults(mode, fields, expected
         root = ET.fromstring(cfg.generate_xml())
         assert float(root.findtext(".//cell_definition[@name='%s']/phenotype/secretion/substrate/secretion_target" % name)) == expected
         cfg = PhysiCellConfig.from_xml_string(cfg.generate_xml())
+
+
+@pytest.mark.parametrize('field,alias', [
+    ('inputs', 'oxygen gradient'), ('inputs', 'internalized oxygen'),
+    ('inputs', 'grad(oxygen)'), ('inputs', 'gradient of oxygen'),
+    ('outputs', 'oxygen secretion saturation density'),
+    ('signal', 'oxygen gradient'), ('signal', 'internalized oxygen'),
+    ('signal', 'grad(oxygen)'), ('signal', 'gradient of oxygen'),
+    ('behavior', 'oxygen secretion saturation density'),
+])
+def test_substrate_removal_protects_exact_native_aliases(field, alias):
+    cfg = PhysiCellConfig()
+    cfg.substrates.add_substrate('oxygen')
+    cfg.substrates.add_substrate('oxygen2')
+    cfg.cell_types.add_cell_type('A')
+    cfg.physiboss.add_intracellular_model('A', bnd_filename='a.bnd', cfg_filename='a.cfg')
+    if field in ('inputs', 'outputs'):
+        method = cfg.physiboss.add_intracellular_input if field == 'inputs' else cfg.physiboss.add_intracellular_output
+        method('A', alias, 'X')
+    else:
+        cfg.cell_rules.add_rule('A', alias if field == 'signal' else 'oxygen2', 'increases', alias if field == 'behavior' else 'apoptosis')
+    before = (copy.deepcopy(cfg.substrates.substrates), copy.deepcopy(cfg.cell_types.cell_types), cfg.cell_rules.get_rules(), cfg.generate_xml())
+    with pytest.raises(ValueError, match='A.*' + field):
+        cfg.substrates.remove_substrate('oxygen')
+    assert before == (cfg.substrates.substrates, cfg.cell_types.cell_types, cfg.cell_rules.get_rules(), cfg.generate_xml())
+    if field in ('inputs', 'outputs'):
+        cfg.cell_types.cell_types['A']['phenotype']['intracellular']['mapping'][field][0]['physicell_name'] = alias.replace('oxygen', 'oxygen2')
+    else:
+        cfg.cell_rules.rules[0][field] = alias.replace('oxygen', 'oxygen2')
+    cfg.substrates.remove_substrate('oxygen')
+    assert 'oxygen' not in cfg.substrates.substrates
+    assert 'oxygen2' in cfg.substrates.substrates
