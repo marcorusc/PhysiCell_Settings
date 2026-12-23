@@ -37,6 +37,7 @@ from .modules.substrates import SubstrateModule
 from .modules.cell_types import CellTypeModule
 from .modules.cell_rules import CellRulesModule
 from .modules.physiboss import PhysiBoSSModule
+from .modules.roadrunner import RoadRunnerModule
 from .modules.intracellular import IntracellularModule
 from .modules.options import OptionsModule
 from .modules.initial_conditions import InitialConditionsModule
@@ -60,6 +61,7 @@ class PhysiCellConfig:
         self.cell_types = CellTypeModule(self)
         self.cell_rules = CellRulesModule(self)
         self.physiboss = PhysiBoSSModule(self)
+        self.roadrunner = RoadRunnerModule(self)
         self.intracellular = IntracellularModule(self)
         self.options = OptionsModule(self)
         self.initial_conditions = InitialConditionsModule(self)
@@ -517,7 +519,10 @@ class PhysiCellConfig:
                             validator(settings[field], field)
                         except ValueError as exc:
                             issues.append(f"PhysiBoSS cell '{name}': {exc}")
+            elif model and model.get('type') != 'roadrunner':
+                issues.append(f"Cell '{name}' uses unsupported intracellular backend '{model.get('type')}'; XML is preserved")
         issues.extend(self.cell_rules.validate_rules())
+        issues.extend(self.roadrunner.validate())
         return issues
 
 

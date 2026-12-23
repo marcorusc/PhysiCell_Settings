@@ -28,18 +28,22 @@ class PhysiBoSSModule(BaseModule):
     # HELPER METHODS
     # ============================================================================
     
-    def _get_cell_type(self, cell_type_name: str) -> Dict[str, Any]:
+    def _get_cell_type(self, cell_type_name: str, allow_other: bool = False) -> Dict[str, Any]:
         """Get cell type data from the cell types module."""
         if cell_type_name not in self._config.cell_types.cell_types:
             raise ValueError(f"Cell type '{cell_type_name}' not found")
-        return self._config.cell_types.cell_types[cell_type_name]
+        cell = self._config.cell_types.cell_types[cell_type_name]
+        model = cell['phenotype'].get('intracellular', {})
+        if model.get('type', 'maboss') != 'maboss' and not allow_other:
+            raise ValueError(f"Cell '{cell_type_name}' uses a different intracellular backend")
+        return cell
     
     # ============================================================================
     # PER-CELL-TYPE INTRACELLULAR FUNCTIONALITY
     # ============================================================================
     
     def add_intracellular_model(self, cell_type_name: str, model_type: str = 'maboss', 
-                               bnd_filename: str = '', cfg_filename: str = '') -> None:
+                               bnd_filename: str = '', cfg_filename: str = '', replace: bool = False) -> None:
         """Add intracellular model to a cell type.
         
         Parameters
@@ -53,7 +57,9 @@ class PhysiBoSSModule(BaseModule):
         cfg_filename : str
             Configuration file name
         """
-        cell_type = self._get_cell_type(cell_type_name)
+        if model_type != 'maboss':
+            raise ValueError('PhysiBoSS supports maboss; use config.roadrunner for SBML models')
+        cell_type = self._get_cell_type(cell_type_name, allow_other=replace)
         
         cell_type['phenotype']['intracellular'] = {
             'type': model_type,

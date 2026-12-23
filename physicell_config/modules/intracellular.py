@@ -11,6 +11,9 @@ class IntracellularModule:
         backend = element.get('type', 'maboss')
         if backend == 'maboss':
             self._config.cell_types._parse_maboss(phenotype, element)
+        elif backend == 'roadrunner':
+            phenotype['intracellular'] = self._config.roadrunner.parse_xml(
+                element, previous=phenotype.get('intracellular'))
         else:
             phenotype['intracellular'] = {'type': backend, 'raw_xml': deepcopy(element)}
 
@@ -19,6 +22,8 @@ class IntracellularModule:
         backend = model.get('type', 'maboss')
         if backend == 'maboss':
             self._config.physiboss.add_intracellular_xml(parent, cell_name)
+        elif backend == 'roadrunner':
+            self._config.roadrunner.add_model_xml(parent, model)
         elif 'raw_xml' in model:
             parent.append(deepcopy(model['raw_xml']))
         else:

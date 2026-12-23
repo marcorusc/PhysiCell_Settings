@@ -42,6 +42,8 @@ def test_copy_rebinds_modules_and_getters_do_not_expose_live_state():
     cfg.cell_rules.add_rule('default', 'oxygen', 'increases', 'apoptosis')
     cloned = cfg.copy()
     assert cloned.cell_types._config is cloned
+    assert cloned.intracellular._config is cloned
+    assert cloned.roadrunner._config is cloned
     cloned.cell_types.set_motility('default', speed=4)
     assert cfg.cell_types.cell_types['default']['phenotype']['motility']['speed'] != 4
     cells = cfg.cell_types.get_cell_types()
@@ -119,6 +121,7 @@ def test_merge_overlays_fields_and_keeps_unmentioned_named_entries(tmp_path):
     assert cfg.substrates.get_substrates()['oxygen']['diffusion_coefficient'] == 1000
     assert cfg.substrates.get_substrates()['oxygen']['decay_rate'] == 0.2
     assert cfg.substrates.file_options['initial_condition']['filename'] == 'original.mat'
+    assert cfg.roadrunner._config is cfg
 
 
 def test_real_substrate_named_substrate_retains_secretion_and_sensitivity():
@@ -170,3 +173,24 @@ def test_validation_returns_diagnostics_for_nonnumeric_and_string_nan():
     assert any('options.dt_diffusion' in issue for issue in issues)
 
 
+@pytest.mark.parametrize('backend', ['maboss', 'roadrunner'])
+def test_intracellular_child_override_retains_parent_asset(backend):
+    if backend == 'maboss':
+        parent = '<bnd_filename>model.bnd</bnd_filename><cfg_filename>model.cfg</cfg_filename>'
+        child = '<settings><intracellular_dt>2</intracellular_dt></settings>'
+        asset = 'bnd_filename'
+        filename = 'model.bnd'
+    else:
+        parent = '<sbml_filename>model.xml</sbml_filename><intracellular_dt>0.01</intracellular_dt>'
+        child = '<intracellular_dt>0.02</intracellular_dt>'
+        asset = 'sbml_filename'
+        filename = 'model.xml'
+    xml = ('<PhysiCell_settings><cell_definitions>'
+           '<cell_definition name="parent" ID="0"><phenotype><intracellular type="' + backend + '">' +
+           parent + '</intracellular></phenotype></cell_definition>'
+           '<cell_definition name="child" ID="7" parent_type="parent"><phenotype><intracellular type="' + backend + '">' +
+           child + '</intracellular></phenotype></cell_definition>'
+           '</cell_definitions></PhysiCell_settings>')
+    cfg = PhysiCellConfig.from_xml_string(xml)
+    root = ET.fromstring(cfg.generate_xml())
+    assert root.findtext(".//cell_definition[@name='child']/phenotype/intracellular/" + asset) == filename

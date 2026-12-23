@@ -78,6 +78,7 @@ Thumbs.db
 test_output/
 *.xml
 !examples/*.xml
+!tests/fixtures/*.xml
 reproduced_*.xml
 parsed_*.xml
 debug*.xml
