@@ -757,7 +757,16 @@ class CellTypeModule(BaseModule):
         
         cell_defs_elem = self._create_element(parent, "cell_definitions")
         
-        for name, cell_type in self.cell_types.items():
+        # PhysiCell's existing default occupies native index zero. Keep its XML
+        # pre-index consistent without renumbering or changing stored order.
+        ordered = list(self.cell_types.items())
+        defaults = [item for item in ordered if item[0] == 'default' or item[1].get('ID') == 0]
+        if len(defaults) > 1:
+            raise ValueError('Ambiguous native default cell')
+        if defaults:
+            ordered.remove(defaults[0])
+            ordered.insert(0, defaults[0])
+        for name, cell_type in ordered:
             cell_def_elem = self._create_element(cell_defs_elem, "cell_definition")
             cell_def_elem.set("name", name)
             cell_def_elem.set("ID", str(cell_type['ID']))

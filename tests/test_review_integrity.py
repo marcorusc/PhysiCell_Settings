@@ -413,3 +413,40 @@ def test_substrate_removal_protects_exact_native_aliases(field, alias):
     cfg.substrates.remove_substrate('oxygen')
     assert 'oxygen' not in cfg.substrates.substrates
     assert 'oxygen2' in cfg.substrates.substrates
+
+
+@pytest.mark.parametrize('default_name,default_id', [('default', ''), ('default', ' ID="5"'), ('base', ' ID="0"')])
+@pytest.mark.parametrize('merge', [False, True])
+def test_native_default_first_preserves_attack_target(default_name, default_id, merge):
+    definitions = '<cell_definition name="B" ID="7"/><cell_definition name="C" ID="2"/>'
+    native_default = '<cell_definition name="%s"%s/>' % (default_name, default_id)
+    if merge:
+        cfg = load_cells(definitions)
+        cfg.load_xml_string('<PhysiCell_settings><cell_definitions>' + native_default + '</cell_definitions></PhysiCell_settings>', merge=True)
+    else:
+        cfg = load_cells(definitions + native_default)
+    cfg.cell_types.set_attack_rate('B', default_name, 0.7)
+    cfg.cell_types.set_attack_rate('B', 'B', 0)
+    before = copy.deepcopy(cfg.cell_types.cell_types)
+    expected_ids = {name: row['ID'] for name, row in before.items()}
+    for index in range(2):
+        xml = cfg.generate_xml()
+        root = ET.fromstring(xml)
+        cells = root.findall('./cell_definitions/cell_definition')
+        assert [cell.get('name') for cell in cells] == [default_name, 'B', 'C']
+        assert {cell.get('name'): int(cell.get('ID')) for cell in cells} == expected_ids
+        rates = {node.get('name'): float(node.text) for node in cells[1].findall('.//attack_rates/attack_rate')}
+        assert rates[default_name] == 0.7 and rates['B'] == 0
+        if index == 0:
+            assert cfg.cell_types.cell_types == before
+            assert list(cfg.cell_types.cell_types) == list(before)
+        cfg = PhysiCellConfig.from_xml_string(xml)
+
+
+
+def test_unnumbered_default_exports_first_without_changing_assigned_ids():
+    cfg = load_cells('<cell_definition name="B"/><cell_definition name="default"/>')
+    cfg.cell_types.set_attack_rate('B', 'default', 0.7)
+    cells = ET.fromstring(cfg.generate_xml()).findall('./cell_definitions/cell_definition')
+    assert [(cell.get('name'), cell.get('ID')) for cell in cells] == [('default', '0'), ('B', '1')]
+    assert float(cells[1].findtext(".//attack_rate[@name='default']")) == 0.7
