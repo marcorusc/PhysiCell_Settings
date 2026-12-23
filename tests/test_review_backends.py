@@ -223,3 +223,33 @@ def test_roadrunner_deliberate_inheritance_overrides_and_independent_children():
     cfg.roadrunner.add_phenotype_mapping('independent', 'mpt', 'Persistence')
     assert cfg.validate() == []
     assert PhysiCellConfig.from_xml_string(cfg.generate_xml()).validate() == []
+
+
+@pytest.mark.parametrize('category,target', [('PC_substrate', 'oxygen'), ('PC_custom_data', 'energy'), ('PC_phenotype', 'mms')])
+@pytest.mark.parametrize('species', [None, '', 'New'])
+@pytest.mark.parametrize('partial', [False, True])
+def test_child_map_species_override_is_not_filled_from_parent(category, target, species, partial, tmp_path, capsys):
+    parent = '<cell_definition name="parent" ID="1"><phenotype><intracellular type="roadrunner"><sbml_filename>model.xml</sbml_filename><map %s="%s" sbml_species="Old" extension="keep"/><map PC_phenotype="mpt" sbml_species="Persistence"/></intracellular></phenotype><custom_data><energy>1</energy></custom_data></cell_definition>' % (category, target)
+    cfg = PhysiCellConfig.from_xml_string('<PhysiCell_settings><microenvironment_setup><variable name="oxygen" ID="0"/></microenvironment_setup><cell_definitions><cell_definition name="default" ID="0"/>' + parent + '</cell_definitions></PhysiCell_settings>')
+    name = 'parent' if partial else 'child'
+    attr = '' if partial else ' parent_type="parent"'
+    value = '' if species is None else ' sbml_species="%s"' % species
+    incoming = '<cell_definition name="%s"%s><phenotype><intracellular type="roadrunner"><map %s="%s"%s/></intracellular></phenotype></cell_definition>' % (name, attr, category, target, value)
+    if partial:
+        cfg.load_xml_string('<PhysiCell_settings><cell_definitions>' + incoming + '</cell_definitions></PhysiCell_settings>', merge=True)
+    else:
+        cfg = PhysiCellConfig.from_xml_string('<PhysiCell_settings><microenvironment_setup><variable name="oxygen" ID="0"/></microenvironment_setup><cell_definitions><cell_definition name="default" ID="0"/>' + parent + incoming + '</cell_definitions></PhysiCell_settings>')
+    model = cfg.cell_types.cell_types[name]['phenotype']['intracellular']
+    assert model['maps'][0].get('sbml_species') == species
+    assert model['maps'][0]['extension'] == 'keep'
+    assert model['maps'][1]['sbml_species'] == 'Persistence'
+    for _ in range(2):
+        issues = cfg.validate()
+        assert any(name in issue and category in issue and target in issue and 'species' in issue for issue in issues) == (species != 'New')
+        xml = cfg.generate_xml()
+        path = tmp_path/'settings.xml'
+        path.write_text(xml)
+        assert main([str(path)]) == (0 if species == 'New' else 1)
+        if species != 'New':
+            assert target in capsys.readouterr().err
+        cfg = PhysiCellConfig.from_xml_string(xml)

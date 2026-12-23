@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Fixed
+- Reject RoadRunner exports whose flattened default would silently add omitted
+  child mappings; validate effective mappings against the child's SBML asset.
+- Diagnose missing species on child map overrides without inheriting the
+  parent's species; preserve unrelated mappings and extension metadata.
 - Reset complete MaBoSS imports to native solver defaults while preserving
   omitted fields in intentional patches; diagnose missing model filenames.
 - Export Boolean MaBoSS mutations and initial node values numerically.

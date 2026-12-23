@@ -63,7 +63,7 @@ class RoadRunnerModule(BaseModule):
         species = mapping.get('sbml_species', '')
         issues = []
         if not isinstance(species, str) or re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', species) is None:
-            issues.append(f"Invalid SBML species identifier '{species}'")
+            issues.append(f"Invalid SBML species identifier '{species}' for {key} '{target}'")
         if not isinstance(target, str) or not target.strip():
             return issues + ['PhysiCell mapping target must be nonempty']
         if key == 'PC_substrate' and target not in self._config.substrates.substrates:
@@ -140,6 +140,8 @@ class RoadRunnerModule(BaseModule):
             if index is None:
                 maps.append(mapping)
             else:
+                # Species is a required part of this override, not inherited metadata.
+                maps[index].pop('sbml_species', None)
                 maps[index].update(mapping)
             if identity is not None:
                 seen.add(identity)
