@@ -163,3 +163,31 @@ def test_native_interaction_scalars_vs_partial_edit(partial):
     assert rates['necrotic_phagocytosis_rate'] == 8
     assert rates['attack_damage_rate'] == (3 if partial else 0)
     assert rates['attack_duration'] == (4 if partial else 0)
+
+
+@pytest.mark.parametrize('kind', ['cell', 'substrate'])
+@pytest.mark.parametrize('reverse', [False, True])
+@pytest.mark.parametrize('retained_id', [0, 42])
+def test_merge_reserves_retained_ids(kind, reverse, retained_id):
+    cfg = PhysiCellConfig()
+    if kind == 'cell':
+        cfg.cell_types.add_cell_type('A')
+        cfg.cell_types.cell_types['A']['ID'] = retained_id
+        section, tag, attr = 'cell_definitions', 'cell_definition', 'ID'
+        rows = lambda: cfg.cell_types.cell_types
+    else:
+        cfg.substrates.add_substrate('A')
+        cfg.substrates.substrates['A']['id'] = retained_id
+        section, tag, attr = 'microenvironment_setup', 'variable', 'id'
+        rows = lambda: cfg.substrates.substrates
+    names = ['B', 'A'] if not reverse else ['A', 'B']
+    def patch(entries):
+        cfg.load_xml_string('<PhysiCell_settings><%s>%s</%s></PhysiCell_settings>' % (section, entries, section), merge=True)
+    patch(''.join('<%s name="%s"/>' % (tag, name) for name in names))
+    assert rows()['A'][attr] == retained_id
+    assert rows()['B'][attr] != retained_id
+    before = cfg.generate_xml()
+    for bad_id in (-1, retained_id):
+        with pytest.raises(XMLLoadingError):
+            patch('<%s name="B" ID="%d"/>' % (tag, bad_id))
+        assert cfg.generate_xml() == before

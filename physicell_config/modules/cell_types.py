@@ -1269,12 +1269,12 @@ class CellTypeModule(BaseModule):
                 raise ValueError('Cell definitions must have unique nonempty names')
             incoming[name] = element
         order = list(self.cell_types) + [name for name in incoming if name not in self.cell_types]
-        reserved = {data['ID'] for name, data in self.cell_types.items() if name not in incoming}
+        reserved = {data['ID'] for name, data in self.cell_types.items() if name not in incoming or incoming[name].get('ID') is None}
         reserved.update(int(element.get('ID')) for element in incoming.values() if element.get('ID') is not None)
         default_candidates = {name for name, element in incoming.items()
                               if name == 'default' or element.get('ID') == '0'}
         default_candidates.update(name for name, data in self.cell_types.items()
-                                  if name not in incoming and (name == 'default' or data['ID'] == 0))
+                                  if (name not in incoming or incoming[name].get('ID') is None) and (name == 'default' or data['ID'] == 0))
         if len(default_candidates) > 1:
             raise ValueError('Ambiguous native default cell: ' + ', '.join(sorted(default_candidates)))
         default_name = next(iter(default_candidates), None)

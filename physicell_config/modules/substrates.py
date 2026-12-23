@@ -216,7 +216,9 @@ class SubstrateModule(BaseModule):
         names = [variable.get('name') for variable in variables]
         if not all(names) or len(names) != len(set(names)):
             raise ValueError('Substrates must have unique nonempty names')
-        reserved = {data['id'] for name, data in self.substrates.items() if name not in names}
+        incoming = {variable.get('name'): variable for variable in variables}
+        reserved = {data['id'] for name, data in self.substrates.items()
+                    if name not in incoming or incoming[name].get('ID') is None}
         reserved.update(int(variable.get('ID')) for variable in variables if variable.get('ID') is not None)
         for var in variables:
             name = var.get('name')
