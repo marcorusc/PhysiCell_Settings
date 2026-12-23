@@ -37,3 +37,29 @@ jobs:
         run: python -m pytest -q tests
       - name: Build source and wheel distributions
         run: python -m build
+      - name: Exercise installed wheel outside the checkout
+        run: |
+          python -m venv /tmp/physicell-wheel-check
+          /tmp/physicell-wheel-check/bin/python -m pip install --no-deps dist/*.whl
+          cd /tmp
+          /tmp/physicell-wheel-check/bin/physicell-config-test
+          /tmp/physicell-wheel-check/bin/python -c "from physicell_config import PhysiCellConfig; c = PhysiCellConfig(); c.cell_types.add_cell_type('cell'); c.roadrunner.add_intracellular_model('cell', 'model.xml'); assert 'roadrunner' in c.generate_xml()"
+
+  sbml-and-docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install optional solver and documentation tools
+        run: python -m pip install '.[sbml,docs]' pytest
+      - name: Run complete suite with native SBML checks
+        run: python -m pytest -q tests
+      - name: Run the SBML authoring example
+        run: python examples/generate_sbml.py --output-dir /tmp/sbml-example
+      - name: Build documentation
+        run: python -m mkdocs build --strict
