@@ -75,7 +75,13 @@ class RoadRunnerModule(BaseModule):
             secretion = re.fullmatch(r'(sur|ssr|ssd|ser)_(.+)', target)
             cycle = re.fullmatch(r'ctr_(\d+)_(\d+)', target)
             if secretion:
-                valid = secretion.group(2) in self._config.substrates.substrates
+                requested = secretion.group(2)
+                valid = requested in self._config.substrates.substrates
+                native_target = requested.rsplit('_', 1)[-1]
+                if native_target != requested:
+                    issues.append(f"Cell '{cell_name}': token '{target}' requests substrate '{requested}', "
+                                  f"but PhysiCell 1.14.2 interprets it as '{native_target}'; "
+                                  'underscore-containing substrate names are incompatible with phenotype secretion tokens')
             if cycle:
                 from .config_loader import config_loader
                 data = self._cell(cell_name)['phenotype']['cycle']
@@ -119,7 +125,24 @@ class RoadRunnerModule(BaseModule):
             self._validate_positive_number(timestep, 'intracellular_dt')
         attributes = dict(previous.get('xml_attributes', {}))
         attributes.update(element.attrib)
-        maps = element.findall('map')
+        maps = deepcopy(previous.get('maps', []))
+        seen = set()
+        for node in element.findall('map'):
+            mapping = dict(node.attrib)
+            keys = [key for key in self.mapping_keys if key in mapping]
+            identity = (keys[0], mapping[keys[0]]) if len(keys) == 1 else None
+            # Override inherited targets once. Keep duplicate/malformed incoming
+            # records intact so validation can report rather than erase them.
+            index = next((i for i, item in enumerate(maps)
+                          if identity is not None and identity not in seen
+                          and [key for key in self.mapping_keys if key in item] == keys
+                          and item[keys[0]] == identity[1]), None)
+            if index is None:
+                maps.append(mapping)
+            else:
+                maps[index].update(mapping)
+            if identity is not None:
+                seen.add(identity)
         extras = [deepcopy(child) for child in element
                   if child.tag not in ('sbml_filename', 'intracellular_dt', 'map')]
         extra_tags = {child.tag for child in extras}
@@ -128,7 +151,7 @@ class RoadRunnerModule(BaseModule):
         return {
             'type': 'roadrunner', 'sbml_filename': filename.strip(),
             'intracellular_dt': float(timestep) if timestep is not None else None,
-            'maps': [dict(mapping.attrib) for mapping in maps] if maps else deepcopy(previous.get('maps', [])),
+            'maps': maps,
             'xml_attributes': attributes,
             'extra_xml': extras,
         }
@@ -179,7 +202,7 @@ class RoadRunnerModule(BaseModule):
 
     def compatibility_warnings(self):
         """Report pinned PhysiCell 1.14.2 runtime limits separately from errors."""
-        warnings = []
+        warnings = self._config.intracellular.compatibility_warnings()
         for name, backend in self._config.intracellular.get_backends().items():
             if backend == 'roadrunner':
                 warnings.append(f"Cell '{name}': PhysiCell 1.14.2 ignores XML intracellular_dt; "

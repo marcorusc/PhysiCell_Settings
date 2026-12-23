@@ -186,7 +186,9 @@ def test_runtime_caveats_are_separate_from_validation():
     cfg.roadrunner.add_phenotype_mapping('cell', 'sur_oxygen', 'S')
     assert cfg.validate() == []
     warnings = cfg.roadrunner.compatibility_warnings()
-    assert len(warnings) == 3
+    assert any('ignores XML intracellular_dt' in warning for warning in warnings)
+    assert any('C++ coupling' in warning for warning in warnings)
+    assert any('sur_*' in warning for warning in warnings)
     assert any('hardcoded' in warning for warning in warnings)
 
 

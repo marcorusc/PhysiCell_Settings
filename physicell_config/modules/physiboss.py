@@ -60,6 +60,8 @@ class PhysiBoSSModule(BaseModule):
         if model_type != 'maboss':
             raise ValueError('PhysiBoSS supports maboss; use config.roadrunner for SBML models')
         cell_type = self._get_cell_type(cell_type_name, allow_other=replace)
+        if 'intracellular' in cell_type['phenotype'] and not replace:
+            raise ValueError('An intracellular model is already configured; use replace=True')
         
         cell_type['phenotype']['intracellular'] = {
             'type': model_type,

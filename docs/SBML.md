@@ -155,3 +155,25 @@ Release tags and commits are recorded in the
 For other projects, run an actual addon simulation with the intended coupling.
 Studio open/save/reopen remains outstanding. Record the tested
 PhysiCell, Studio, solver, operating system, units, and integration settings.
+
+Phenotype secretion tokens (`ssr_`, `ssd_`, `ser_`, `sur_`) cannot target
+substrate names containing underscores in PhysiCell 1.14.2: the addon uses
+only the final segment (`ssr_growth_factor` targets `factor`). Authoring
+rejects these tokens; imported XML is preserved and validation reports the
+requested and interpreted names. Direct `PC_substrate="growth_factor"`
+mappings remain supported.
+
+For configurations using both MaBoSS and RoadRunner, keep the default cell
+(name `default` or ID 0) free of an intracellular model, and attach the two
+backends to separate children. PhysiCell 1.14.2 may initialize a parent's
+already cloned solver when a child requests another backend. Compatibility
+warnings name the parent and child, including implicit inheritance in emitted
+XML. Python preservation of mixed XML is tested; native dispatch with both
+addons compiled and Studio GUI open/save/reopen remain pending.
+
+Attaching either backend to a cell that already has a model now requires
+`replace=True`, including MaBoSS-to-MaBoSS replacement. This prevents silent
+loss of mappings, mutations and initial values. Existing callers that intended
+to discard the old model should pass that flag; use settings/mapping methods
+when editing the existing model instead. Inherited template initialization is
+unchanged.
