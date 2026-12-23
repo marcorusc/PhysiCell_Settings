@@ -208,3 +208,14 @@ Studio. An older SDK in `LD_LIBRARY_PATH` can override the executable's Linux
 variable, or select an executable launcher that sets it before starting the
 simulation. Use the ODE example's compiled executable and project directory so
 its SBML paths and project-specific C++ coupling are available.
+
+### Parent order in imported files
+
+Python resolves named parents even when they appear later in the source XML.
+PhysiCell 1.14.2 initializes cells in document order and may use its default
+instead of a parent that has not yet been initialized. The validation command
+warns about later parents in the original file; place parents first or use the
+flattened Python export, which includes resolved model filenames and mappings.
+A source containing only positive IDs and no named default also receives a
+warning about the native default's implicit index. IDs are never silently
+renumbered to address these hazards.

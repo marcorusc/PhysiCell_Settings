@@ -253,3 +253,47 @@ def test_child_map_species_override_is_not_filled_from_parent(category, target, 
         if species != 'New':
             assert target in capsys.readouterr().err
         cfg = PhysiCellConfig.from_xml_string(xml)
+
+
+@pytest.mark.parametrize('parent_first', [False, True])
+def test_cli_warns_about_source_parent_order_without_losing_forward_references(parent_first, tmp_path, capsys):
+    from test_roadrunner import SBML
+    cfg = PhysiCellConfig()
+    cfg.substrates.add_substrate('oxygen')
+    cfg.cell_types.add_cell_type('default')
+    cfg.cell_types.add_cell_type('P')
+    cfg.roadrunner.add_intracellular_model('P', 'model.xml')
+    cfg.roadrunner.add_phenotype_mapping('P', 'mms', 'S')
+    cfg.cell_types.add_cell_type('child', parent_type='P')
+    root = ET.fromstring(cfg.generate_xml())
+    cells = root.find('cell_definitions')
+    child = cells.find("cell_definition[@name='child']")
+    child.set('parent_type', 'P')
+    intracellular = child.find('phenotype/intracellular')
+    intracellular.remove(intracellular.find('sbml_filename'))
+    if not parent_first:
+        cells.remove(child)
+        cells.insert(1, child)
+    path = tmp_path/'source.xml'
+    path.write_text(ET.tostring(root, encoding='unicode'))
+    (tmp_path/'model.xml').write_text(SBML)
+    loaded = PhysiCellConfig.from_xml(path)
+    assert loaded.cell_types.cell_types['child']['phenotype']['intracellular']['sbml_filename'] == 'model.xml'
+    assert main([str(path), '--sbml-files', '--project-dir', str(tmp_path)]) == 0
+    output = capsys.readouterr().out
+    assert ('source XML' in output and "'child'" in output and "'P'" in output and 'declared later' in output) == (not parent_first)
+    flattened = tmp_path/'flattened.xml'
+    flattened.write_text(loaded.generate_xml())
+    model = ET.parse(flattened).find(".//cell_definition[@name='child']/phenotype/intracellular")
+    assert model.findtext('sbml_filename') == 'model.xml'
+    assert main([str(flattened)]) == 0
+    assert 'declared later' not in capsys.readouterr().out
+
+
+
+def test_source_without_native_default_warns_without_renumbering():
+    from physicell_config.xml_loader import XMLLoader
+    source = ET.fromstring('<PhysiCell_settings><cell_definitions><cell_definition name="A" ID="5"/><cell_definition name="B" ID="9"/></cell_definitions></PhysiCell_settings>')
+    assert any('no explicit native default' in warning for warning in XMLLoader.source_order_warnings(source))
+    cfg = PhysiCellConfig.from_xml_string(ET.tostring(source, encoding='unicode'))
+    assert {name: row['ID'] for name, row in cfg.cell_types.cell_types.items()} == {'A': 5, 'B': 9}

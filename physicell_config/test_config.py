@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 from . import PhysiCellConfig, __version__
 from .sbml import OptionalDependencyError
-from .xml_loader import XMLLoadingError
+from .xml_loader import XMLLoadingError, XMLLoader
 
 
 def main(argv=None):
@@ -34,6 +34,8 @@ def main(argv=None):
             return 1
         print(f'Configuration checks passed (physicell-settings {__version__}).')
         if args.filename:
+            for warning in XMLLoader.source_order_warnings(ET.parse(args.filename).getroot()):
+                print('Compatibility warning: ' + warning)
             for warning in config.roadrunner.compatibility_warnings():
                 print('Compatibility warning: ' + warning)
         return 0
