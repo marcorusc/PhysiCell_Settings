@@ -36,6 +36,19 @@ def semantic(element):
     return (element.tag, element.attrib, (element.text or '').strip(), [semantic(child) for child in element])
 
 
+def test_maps_survive_two_roundtrips_and_copy():
+    cfg = config()
+    cfg.roadrunner.add_substrate_mapping('cell', 'oxygen', 'S')
+    cfg.roadrunner.add_custom_data_mapping('cell', 'energy', 'S')
+    cfg.roadrunner.add_phenotype_mapping('cell', 'ctr_0_0', 'S')
+    expected = semantic(subtree(cfg))
+    for _ in range(2):
+        cfg = PhysiCellConfig.from_xml_string(cfg.generate_xml())
+        assert semantic(subtree(cfg)) == expected
+        assert semantic(subtree(cfg.copy())) == expected
+        assert cfg.get_summary()['roadrunner_enabled'] is True
+        assert cfg.get_summary()['physiboss_enabled'] is False
+        assert cfg.validate() == []
 
 
 def test_mixed_backends_and_explicit_replacement():
@@ -88,12 +101,48 @@ def test_invalid_timestep_is_rejected_before_mutation(value):
     assert cfg.generate_xml() == before
 
 
+@pytest.mark.parametrize('kind,target', [('substrate', 'missing'), ('custom_data', 'missing'),
+                                        ('phenotype', 'migration speed'), ('phenotype', 'ctr_1_0'),
+                                        ('phenotype', 'ssr_missing')])
+def test_invalid_targets_are_rejected(kind, target):
+    cfg = config()
+    with pytest.raises(ValueError):
+        getattr(cfg.roadrunner, 'add_' + kind + '_mapping')('cell', target, 'S')
+    assert subtree(cfg).find('map') is None
 
 
+def test_duplicate_mapping_and_removal_of_referenced_substrate():
+    cfg = config()
+    cfg.roadrunner.add_substrate_mapping('cell', 'oxygen', 'S')
+    with pytest.raises(ValueError, match='Duplicate'):
+        cfg.roadrunner.add_substrate_mapping('cell', 'oxygen', 'Other')
+    before = cfg.generate_xml()
+    with pytest.raises(ValueError, match='referenced'):
+        cfg.substrates.remove_substrate('oxygen')
+    assert cfg.generate_xml() == before
 
 
+def test_imported_invalid_mapping_is_reported_without_losing_xml():
+    cfg = config()
+    cfg.cell_types.cell_types['cell']['phenotype']['intracellular']['maps'] = [
+        {'PC_substrate': 'missing', 'PC_custom_data': 'energy', 'sbml_species': 'S'}]
+    assert any('exactly one' in issue for issue in cfg.validate())
+    loaded = PhysiCellConfig.from_xml_string(cfg.generate_xml())
+    assert subtree(loaded).find('map').attrib == subtree(cfg).find('map').attrib
 
 
+def test_explicit_project_directory_and_floating_species_checks(tmp_path, monkeypatch):
+    cfg = config()
+    cfg.roadrunner.add_substrate_mapping('cell', 'oxygen', 'S')
+    (tmp_path / 'config').mkdir()
+    (tmp_path / 'config/model.xml').write_text(SBML)
+    monkeypatch.chdir(tmp_path.parent)
+    assert cfg.roadrunner.validate(project_dir=tmp_path, check_files=True) == []
+    result = validate_sbml(tmp_path / 'config/model.xml', ['Boundary', 'missing'])
+    assert result.floating_species == ('S',)
+    assert len(result.issues) == 2
+    assert not result.solver_checked
+    assert './config/model.xml' == subtree(cfg).findtext('sbml_filename')
 
 
 @pytest.mark.parametrize('document', ['<PhysiCell_settings/>', '<broken',
@@ -120,6 +169,13 @@ def test_missing_file_and_missing_optional_dependency_are_distinct(tmp_path, mon
 
 
 
+def test_runtime_caveats_are_separate_from_validation():
+    cfg = config()
+    cfg.roadrunner.add_phenotype_mapping('cell', 'sur_oxygen', 'S')
+    assert cfg.validate() == []
+    warnings = cfg.roadrunner.compatibility_warnings()
+    assert len(warnings) == 3
+    assert any('hardcoded' in warning for warning in warnings)
 
 
 def test_pinned_physicell_ode_energy_settings_fixture():

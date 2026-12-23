@@ -54,10 +54,60 @@ class RoadRunnerModule(BaseModule):
         self._validate_positive_number(value, 'intracellular_dt')
         self._model(cell_type_name)['intracellular_dt'] = float(value)
 
+    def _mapping_issues(self, cell_name, mapping):
+        keys = [key for key in self.mapping_keys if key in mapping]
+        if len(keys) != 1:
+            return ['A mapping must have exactly one PhysiCell target category']
+        key = keys[0]
+        target = mapping[key]
+        species = mapping.get('sbml_species', '')
+        issues = []
+        if not isinstance(species, str) or re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', species) is None:
+            issues.append(f"Invalid SBML species identifier '{species}'")
+        if not isinstance(target, str) or not target.strip():
+            return issues + ['PhysiCell mapping target must be nonempty']
+        if key == 'PC_substrate' and target not in self._config.substrates.substrates:
+            issues.append(f"Unknown substrate '{target}'")
+        if key == 'PC_custom_data' and target not in self._cell(cell_name)['custom_data']:
+            issues.append(f"Unknown custom-data variable '{target}'")
+        if key == 'PC_phenotype':
+            valid = target in ('mms', 'mpt', 'mmb', 'da', 'dn', 'vtsc', 'vtsn', 'vff')
+            secretion = re.fullmatch(r'(sur|ssr|ssd|ser)_(.+)', target)
+            cycle = re.fullmatch(r'ctr_(\d+)_(\d+)', target)
+            if secretion:
+                valid = secretion.group(2) in self._config.substrates.substrates
+            if cycle:
+                from .config_loader import config_loader
+                data = self._cell(cell_name)['phenotype']['cycle']
+                model = config_loader.config['cell_cycle_models'].get(data.get('model'), {})
+                links = model.get('phase_links', []) or data.get('transition_rates', [])
+                valid = any(int(link['from']) == int(cycle.group(1)) and
+                            int(link['to']) == int(cycle.group(2)) for link in links)
+            if not valid:
+                issues.append(f"Unknown or incompatible PhysiCell phenotype token '{target}'")
+        return issues
 
+    def _add_mapping(self, cell_name, key, target, species):
+        model = self._model(cell_name)
+        mapping = {key: target, 'sbml_species': species}
+        issues = self._mapping_issues(cell_name, mapping)
+        if issues:
+            raise ValueError('; '.join(issues))
+        if any(item.get(key) == target for item in model['maps']):
+            raise ValueError(f"Duplicate mapping for {key} '{target}'")
+        model['maps'].append(mapping)
 
+    def add_substrate_mapping(self, cell_type_name, substrate, sbml_species):
+        """Map a substrate to a floating-species concentration."""
+        self._add_mapping(cell_type_name, 'PC_substrate', substrate, sbml_species)
 
+    def add_custom_data_mapping(self, cell_type_name, custom_data, sbml_species):
+        """Map a declared cell custom-data variable to a species."""
+        self._add_mapping(cell_type_name, 'PC_custom_data', custom_data, sbml_species)
 
+    def add_phenotype_mapping(self, cell_type_name, phenotype_token, sbml_species):
+        """Map an addon phenotype token, e.g. ``mms`` or ``ctr_0_0``."""
+        self._add_mapping(cell_type_name, 'PC_phenotype', phenotype_token, sbml_species)
 
     def parse_xml(self, element, previous=None):
         previous = previous if previous and previous.get('type') == 'roadrunner' else {}
@@ -110,6 +160,13 @@ class RoadRunnerModule(BaseModule):
                     self._validate_positive_number(model['intracellular_dt'], 'intracellular_dt')
             except ValueError as exc:
                 issues.append(prefix + str(exc))
+            seen = set()
+            for mapping in model['maps']:
+                issues.extend(prefix + issue for issue in self._mapping_issues(cell_name, mapping))
+                identity = tuple((key, mapping[key]) for key in self.mapping_keys if key in mapping)
+                if identity in seen:
+                    issues.append(prefix + 'Duplicate mapping for ' + repr(identity))
+                seen.add(identity)
             if check_files or check_solver:
                 from ..sbml import validate_sbml
                 path = Path(model['sbml_filename'])
