@@ -120,7 +120,12 @@ def _validate_manifest_schema(manifest, run):
     if 'settings_package_git_head' not in manifest or not isinstance(manifest['settings_package_git_head'], (str, type(None))):
         invalid('settings_package_git_head')
     final_time = manifest['completion'].get('final_time_minutes')
-    if isinstance(final_time, bool) or not isinstance(final_time, (int, float)) or not math.isfinite(final_time):
+    try:
+        valid_time = (not isinstance(final_time, bool) and isinstance(final_time, (int, float))
+                      and math.isfinite(final_time))
+    except OverflowError:
+        valid_time = False
+    if not valid_time:
         invalid('completion.final_time_minutes')
     for field in ('config_inventory', 'output_inventory'):
         for path, record in manifest[field].items():

@@ -182,3 +182,21 @@ def test_reuse_requires_five_distinct_runs(synthetic_runs, case, roles):
     else:
         assert result['passed'] is False and result['provenance_verified'] is False
         assert left in result['error'] and right in result['error']
+
+
+@pytest.mark.parametrize('final_time', [10**400, -(10**400), float('inf'), float('nan')])
+def test_invalid_manifest_time_replaces_success_without_overflow(synthetic_runs, final_time):
+    import json
+    from audit.native_run_manifest import MANIFEST
+    runner, args, _, work, report = synthetic_runs
+    assert runner.main(args) == 0
+    path = work/'runs/generated'/MANIFEST
+    data = json.loads(path.read_text())
+    data['completion']['final_time_minutes'] = final_time
+    path.write_text(json.dumps(data))
+    before = path.read_bytes()
+    assert runner.main(args + ['--reuse-runs']) == 1
+    failure = json.loads(report.read_text())
+    assert failure['passed'] is False and failure['provenance_verified'] is False
+    assert 'completion.final_time_minutes' in failure['error'] and 'generated' in failure['error']
+    assert path.read_bytes() == before
