@@ -152,3 +152,10 @@ Release tags and commits are recorded in the
 For other projects, run an actual addon simulation with the intended coupling.
 Studio open/save/reopen remains outstanding. Record the tested
 PhysiCell, Studio, solver, operating system, units, and integration settings.
+
+Phenotype secretion tokens (`ssr_`, `ssd_`, `ser_`, `sur_`) cannot target
+substrate names containing underscores in PhysiCell 1.14.2: the addon uses
+only the final segment (`ssr_growth_factor` targets `factor`). Authoring
+rejects these tokens; imported XML is preserved and validation reports the
+requested and interpreted names. Direct `PC_substrate="growth_factor"`
+mappings remain supported.

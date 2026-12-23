@@ -75,7 +75,13 @@ class RoadRunnerModule(BaseModule):
             secretion = re.fullmatch(r'(sur|ssr|ssd|ser)_(.+)', target)
             cycle = re.fullmatch(r'ctr_(\d+)_(\d+)', target)
             if secretion:
-                valid = secretion.group(2) in self._config.substrates.substrates
+                requested = secretion.group(2)
+                valid = requested in self._config.substrates.substrates
+                native_target = requested.rsplit('_', 1)[-1]
+                if native_target != requested:
+                    issues.append(f"Cell '{cell_name}': token '{target}' requests substrate '{requested}', "
+                                  f"but PhysiCell 1.14.2 interprets it as '{native_target}'; "
+                                  'underscore-containing substrate names are incompatible with phenotype secretion tokens')
             if cycle:
                 from .config_loader import config_loader
                 data = self._cell(cell_name)['phenotype']['cycle']
