@@ -19,9 +19,20 @@
 - Keep effective legacy phagocytosis rates when standard export adds modern
   interaction fields, with explicit modern values taking precedence.
 
+### Added
+- Backend-specific intracellular XML dispatch, preservation of unfamiliar
+  backends, and `config.roadrunner` with all three PhysiCell species-map categories.
+- Explicit SBML file/species checks, optional native solver loading, and Python
+  authoring/export using RoadRunner's existing API through the `sbml` extra.
+- Initial/current-state export control, a runnable example, pinned upstream
+  settings fixture, and regression/numerical/package checks.
+
 ### Compatibility
 - Export materializes inherited phenotype values and keeps imported cell IDs.
 - Getter results for cells and rules are independent copies.
+- RoadRunner settings follow PhysiCell 1.14.2 / Studio 2.48.0. The addon
+  ignores the XML timestep and requires project-specific coupling.
+  Full native example and Studio interoperability checks remain separate.
 
 
 All notable changes to the PhysiCell Configuration Builder will be documented in this file.

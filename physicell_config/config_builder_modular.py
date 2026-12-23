@@ -85,6 +85,8 @@ class PhysiCellConfig:
     def set_xml_order(self, order: List[str]) -> None:
         """Set the order of top-level XML elements."""
         self.xml_order = order
+
+
     
     @classmethod
     def from_xml(cls, filename: Union[str, Path]) -> 'PhysiCellConfig':
@@ -321,7 +323,7 @@ class PhysiCellConfig:
         return self.copy()._generate_xml()
 
     def _generate_xml(self) -> str:
-        """Generate the complete XML configuration."""
+        """Normalize an isolated configuration and serialize it."""
         # Ensure default substrate exists if no substrates are defined
         self._add_default_substrate_if_needed()
         
