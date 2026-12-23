@@ -1656,7 +1656,9 @@ class CellTypeModule(BaseModule):
         for substrate_elem in secretion_elem.findall('substrate'):
             substrate_name = substrate_elem.get('name')
             if substrate_name:
-                substrate_data = {}
+                substrate_data = dict(secretion_rate=0.0, secretion_target=1.0,
+                                      uptake_rate=0.0, net_export_rate=0.0)
+                substrate_data.update(deepcopy(secretion_data.get(substrate_name, {})))
                 
                 for param in substrate_elem:
                     if param.text and param.text.strip():

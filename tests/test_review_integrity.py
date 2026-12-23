@@ -78,3 +78,28 @@ def test_solver_partial_inheritance_and_unrelated_merge():
 def test_ambiguous_native_default_rejected():
     with pytest.raises(XMLLoadingError, match='default'):
         load_cells('<cell_definition name="default" ID="5"/><cell_definition name="base" ID="0"/>')
+
+
+@pytest.mark.parametrize('child', [False, True])
+def test_partial_secretion_retains_complete_records(child):
+    cfg = load_cells('''<cell_definition name="default" ID="0"/>
+      <cell_definition name="A" ID="1"><phenotype><secretion><substrate name="oxygen">
+        <secretion_rate>0.7</secretion_rate><secretion_target>3</secretion_target>
+        <uptake_rate>0.2</uptake_rate><net_export_rate>0.1</net_export_rate>
+      </substrate></secretion></phenotype></cell_definition>''')
+    before = copy.deepcopy(cfg.cell_types.cell_types['A'])
+    name = 'child' if child else 'A'
+    parent = ' parent_type="A"' if child else ''
+    cfg.load_xml_string('''<PhysiCell_settings><cell_definitions><cell_definition name="%s"%s>
+      <phenotype><secretion><substrate name="oxygen"><uptake_rate>0</uptake_rate></substrate>
+        <substrate name="new"><uptake_rate>0.5</uptake_rate></substrate>
+      </secretion></phenotype></cell_definition></cell_definitions></PhysiCell_settings>''' % (name, parent), merge=True)
+    row = cfg.cell_types.cell_types[name]['phenotype']['secretion']
+    assert row['oxygen'] == dict(secretion_rate=0.7, secretion_target=3, uptake_rate=0, net_export_rate=0.1)
+    assert row['new'] == dict(secretion_rate=0, secretion_target=1, uptake_rate=0.5, net_export_rate=0)
+    xml = cfg.generate_xml()
+    assert cfg.generate_xml() == xml
+    again = PhysiCellConfig.from_xml_string(xml)
+    assert again.cell_types.cell_types[name]['phenotype']['secretion'] == row
+    if child:
+        assert cfg.cell_types.cell_types['A'] == before
