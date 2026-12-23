@@ -5,8 +5,7 @@ with SBML/LibRoadRunner integration in development. The base package uses only
 Python's standard library and supports Python 3.8 and later.
 
 [Documentation](https://marcorusc.github.io/PhysiCell_Settings/) ·
-[PyPI](https://pypi.org/project/physicell-settings/) ·
-[Implementation plan](docs/implementation-plan.md)
+[PyPI](https://pypi.org/project/physicell-settings/)
 
 ## Installation
 

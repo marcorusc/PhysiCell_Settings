@@ -18,6 +18,5 @@ Start with the [public API guide](API.md) and [advanced features](AdvancedFeatur
 For SBML see [RoadRunner configuration and authoring](SBML.md). The
 [generated API reference](api_reference.md) lists the current interfaces.
 
-The [implementation plan](implementation-plan.md) records completed development
-work and remaining native interoperability checks. The
-[December 2026 audit](audit-2026-12-23.md) is the historical baseline.
+See [runtime compatibility](SBML.md#runtime-compatibility-boundaries) for the
+supported XML formats and PhysiCell addon requirements.

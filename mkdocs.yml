@@ -51,8 +51,6 @@ nav:
   - API Reference: api_reference.md
   - Advanced Features: AdvancedFeatures.md
   - SBML and RoadRunner: SBML.md
-  - Development Plan: implementation-plan.md
-  - Audit Baseline: audit-2026-12-23.md
   - Handwritten API: API.md
   - Contributing: contributing.md
 

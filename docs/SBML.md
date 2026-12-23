@@ -126,14 +126,17 @@ not silently change future simulation initial conditions. See the
 ## Runtime compatibility boundaries
 
 The settings format follows the pinned **PhysiCell 1.14.2** and **Studio 2.48.0**
-sources linked in the [audit](audit-2026-12-23.md). The current checks do not
+sources:
+[PhysiCell reader](https://github.com/MathCancer/PhysiCell/blob/dbd3499250141b27600e91e501c54c46f68f2763/addons/libRoadrunner/src/librr_intracellular.cpp)
+and [Studio SBML editor](https://github.com/PhysiCell-Tools/PhysiCell-Studio/tree/50ba014ef6ec3f39e6e12493a0abe255298b2b30/bin). The current checks do not
 constitute a Studio GUI integration test. Full native example equivalence
 is covered separately by the next layer of this review stack.
 
-These remain the latest published releases as verified on December 23, 2026;
-the locally tested libRoadRunner 2.12.0 is also the latest published release.
-Release tags and commits are recorded in the
-[implementation plan](implementation-plan.md#runtime-release-targets).
+| Component | Compatibility target |
+| --- | --- |
+| [PhysiCell](https://github.com/MathCancer/PhysiCell/releases/tag/1.14.2) | 1.14.2 (`dbd3499250141b27600e91e501c54c46f68f2763`) |
+| [PhysiCell Studio](https://github.com/PhysiCell-Tools/PhysiCell-Studio/releases/tag/2.48.0) | 2.48.0 (`50ba014ef6ec3f39e6e12493a0abe255298b2b30`) |
+| [libRoadRunner](https://github.com/sys-bio/roadrunner/releases/tag/v2.12.0) | 2.12.0 |
 
 - Studio reads/writes a direct `<intracellular_dt>` element. The pinned addon
   ignores that XML value and integrates over a hardcoded interval of 0.01.
