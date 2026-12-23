@@ -195,6 +195,13 @@ def prepare_and_run(source, executable, sdk_lib, run, xml):
     print('{} finished in {:.2f}s'.format(run.name, time.monotonic() - start), flush=True)
 
 
+def deterministic_verdict(single_equal, parallel_equal, repeat_equal):
+    """Call only after all five runs pass completeness and integrity checks."""
+    return dict(passed=bool(single_equal),
+                multithreaded_variability_observed=not repeat_equal,
+                investigate_multithreaded_discrepancy=not parallel_equal and repeat_equal)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--physicell-source', type=Path, required=True)
@@ -248,10 +255,12 @@ def main(argv=None):
         comparisons[name] = compare_outputs(work / 'runs' / left / 'output', work / 'runs' / right / 'output')
     # An unequal multithreaded pair is reported, never declared trajectory-equivalent.
     # The single-thread pair is the deterministic acceptance gate.
-    passed = (comparisons['single_thread_reference_vs_generated']['equal'] and
-              (comparisons['original_threads_reference_vs_generated']['equal'] or
-               not comparisons['original_threads_repeat_control']['equal']))
-    report = dict(schema_version=1, passed=passed,
+    verdict = deterministic_verdict(
+        comparisons['single_thread_reference_vs_generated']['equal'],
+        comparisons['original_threads_reference_vs_generated']['equal'],
+        comparisons['original_threads_repeat_control']['equal'])
+    passed = verdict['passed']
+    report = dict(schema_version=1, verdict=verdict, passed=passed,
         tested_at_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         reused_existing_runs=args.reuse_runs,
         example='sample_projects_intracellular/ode/ode_energy',

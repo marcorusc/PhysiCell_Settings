@@ -143,3 +143,13 @@ must be triggered separately.
 
 This check exercises this example's actual C++ coupling. It does not establish
 automatic coupling for arbitrary new SBML models or replace Studio GUI testing.
+
+## Acceptance decision
+
+After all five runs pass completion and integrity checks, deterministic success
+requires equality of the one-thread pair alone. Parallel comparisons are
+reported separately. If the ten-thread original/generated pair differs while
+the unchanged repeat matches exactly, the report flags the discrepancy for
+investigation without changing the deterministic verdict. A differing repeat
+records observed parallel variability. Missing, malformed, non-finite or
+incomplete runs fail independently of trajectory comparisons.
