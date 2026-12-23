@@ -95,7 +95,9 @@ latest published release.
   [recorded result and reproduction protocol](ode-energy-equivalence.md).
   The original report predates execution-time manifests and has unverified
   binary provenance; it remains historical. Fresh runs use manifests and
-  schema-v2 reports with strict reuse validation.
+  schema-v2 reports with strict reuse validation. The fresh five-run benchmark
+  now passes with all execution manifests validated and all 359 one-thread
+  artifacts matching; see the review resolution for current evidence.
 - Added an opt-in native runner and manual CI workflow for that five-run
   protocol. The new workflow has not been executed remotely.
 - Milestone 6 remains for real Studio open/save/reopen, testing any new

@@ -71,6 +71,24 @@ Raw outputs and simulation logs from this local run are retained under
 `/tmp/physicell-settings-ode-equivalence/runs/`. These temporary files are not
 included in the package. The manual CI workflow has not been run remotely.
 
+## Fresh manifested result: December 23, 2026
+
+The [schema-v2 rerun report](ode-energy-result-2026-12-23-reviewed.json) passes
+with all five execution manifests validated. The full one-thread pair again
+matches all 359 artifacts, including 103 byte-identical MAT files and 1,680,964
+numerical values. Both controls reach 1,440.01 minutes and finish with 144 cells.
+The ten-thread original/generated runs finish with 144/145 cells; the unchanged
+repeat finishes with 144. Both ten-thread trajectory comparisons differ.
+
+These are fresh runs using the unchanged prebuilt executable and SDK, with
+execution-time manifests; the older report above remains historical. The
+one-thread controls overlapped in separate processes/work directories while
+the ten-thread runs ran sequentially. Final --reuse-runs verification validates
+all manifests and inventories before comparison. It reports observed source
+content, not proof that an archive or binary was built from the expected Git
+revision. See the [review resolution](review-resolution-2026-12-23.md) for exact
+code commits, orchestration details and evidence boundaries.
+
 ## Native protocol
 
 The runner uses one prebuilt executable for every run. Its C++ hooks, SBML,
