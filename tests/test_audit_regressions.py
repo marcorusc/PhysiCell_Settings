@@ -71,8 +71,30 @@ class AuditRegressions(unittest.TestCase):
         actual = self.phenotype(self.roundtrip(cfg))["mechanics"]["options"]
         self.assertEqual(actual["set_relative_equilibrium_distance"], option)
 
+    def test_A04_preserve_physiboss_initial_values(self):
+        cfg = self.config()
+        cfg.physiboss.add_intracellular_model("cell", bnd_filename="model.bnd", cfg_filename="model.cfg")
+        cfg.physiboss.add_intracellular_initial_value("cell", "p53", 1)
+        actual = ET.fromstring(self.roundtrip(cfg).generate_xml())
+        self.assertEqual(actual.findtext(".//intracellular/initial_values/initial_value"), "1")
 
+    def test_A04_preserve_node_inheritance(self):
+        cfg = self.config()
+        cfg.physiboss.add_intracellular_model("cell", bnd_filename="model.bnd", cfg_filename="model.cfg")
+        root = ET.fromstring(cfg.generate_xml())
+        settings = root.find(".//intracellular/settings")
+        inheritance = ET.SubElement(settings, "inheritance", {"global": "false"})
+        ET.SubElement(inheritance, "inherit_node", {"intracellular_name": "p53"}).text = "true"
+        loaded = PhysiCellConfig.from_xml_string(ET.tostring(root, encoding="unicode"))
+        actual = ET.fromstring(loaded.generate_xml())
+        self.assertEqual(actual.findtext(".//inheritance/inherit_node"), "true")
 
+    def test_A04_maboss_template_supports_input_mapping(self):
+        cfg = PhysiCellConfig()
+        cfg.substrates.add_substrate("oxygen")
+        cfg.cell_types.add_cell_type("cell", template="maboss_cell")
+        cfg.physiboss.add_intracellular_input("cell", "oxygen", "Oxygen")
+        self.assertEqual(len(self.phenotype(cfg)["intracellular"]["mapping"]["inputs"]), 1)
 
 
 

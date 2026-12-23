@@ -91,6 +91,11 @@ class PhysiBoSSModule(BaseModule):
         
         if time_stochasticity is not None:
             self._validate_nonnegative_setting(time_stochasticity, 'time_stochasticity')
+        for name, value in (('intracellular_dt', intracellular_dt), ('scaling', scaling)):
+            if value is not None:
+                self._validate_positive_number(value, name)
+        if start_time is not None:
+            self._validate_non_negative_number(start_time, 'start_time')
 
         settings = cell_type['phenotype']['intracellular']['settings']
         
@@ -103,7 +108,7 @@ class PhysiBoSSModule(BaseModule):
         if start_time is not None:
             settings['start_time'] = start_time
         if inheritance_global is not None:
-            settings['inheritance'] = {'global': inheritance_global}
+            settings.setdefault('inheritance', {})['global'] = inheritance_global
     
     def add_intracellular_initial_value(self, cell_type_name: str, intracellular_name: str, value: float) -> None:
         """Set initial value for an intracellular node.
@@ -154,7 +159,7 @@ class PhysiBoSSModule(BaseModule):
         if 'intracellular' not in cell_type['phenotype']:
             raise ValueError(f"No intracellular model configured for cell type '{cell_type_name}'")
         
-        inputs = cell_type['phenotype']['intracellular']['mapping']['inputs']
+        inputs = cell_type['phenotype']['intracellular'].setdefault('mapping', {}).setdefault('inputs', [])
         inputs.append({
             'physicell_name': physicell_name,
             'intracellular_name': intracellular_name,
@@ -199,7 +204,7 @@ class PhysiBoSSModule(BaseModule):
         if steepness is not None:
             self._validate_nonnegative_setting(steepness, 'steepness')
 
-        outputs = cell_type['phenotype']['intracellular']['mapping']['outputs']
+        outputs = cell_type['phenotype']['intracellular'].setdefault('mapping', {}).setdefault('outputs', [])
         outputs.append({
             'physicell_name': physicell_name,
             'intracellular_name': intracellular_name,
@@ -296,6 +301,9 @@ class PhysiBoSSModule(BaseModule):
             if 'inheritance' in settings:
                 inheritance_elem = self._create_element(settings_elem, "inheritance")
                 inheritance_elem.set("global", str(settings['inheritance'].get('global', False)))
+                for node in settings['inheritance'].get('nodes', []):
+                    element = self._create_element(inheritance_elem, 'inherit_node', str(node['value']).lower())
+                    element.set('intracellular_name', node['intracellular_name'])
             
             # Add mutations if present
             if 'mutations' in settings and settings['mutations']:

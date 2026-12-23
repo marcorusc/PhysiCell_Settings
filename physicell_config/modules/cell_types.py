@@ -1763,7 +1763,7 @@ class CellTypeModule(BaseModule):
             return text
     
     def _parse_intracellular(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element) -> None:
-        """Parse intracellular/PhysiBOSS model configuration."""
+        """Parse the MaBoSS backend's own XML shape."""
         intracellular_data = {
             'type': intracellular_elem.get('type', 'maboss'),
             'bnd_filename': '',
@@ -1774,6 +1774,12 @@ class CellTypeModule(BaseModule):
                 'outputs': []
             }
         }
+        previous = phenotype_data.get('intracellular', {})
+        if previous.get('type') == 'maboss':
+            intracellular_data.update(deepcopy(previous))
+            intracellular_data.setdefault('mapping', {})
+            intracellular_data['mapping'].setdefault('inputs', [])
+            intracellular_data['mapping'].setdefault('outputs', [])
         
         # Parse file references
         bnd_elem = intracellular_elem.find('bnd_filename')
@@ -1788,10 +1794,19 @@ class CellTypeModule(BaseModule):
         settings_elem = intracellular_elem.find('settings')
         if settings_elem is not None:
             self._parse_intracellular_settings(intracellular_data['settings'], settings_elem)
+
+        initial_values = intracellular_elem.find('initial_values')
+        if initial_values is not None:
+            holder = ET.Element('settings')
+            holder.append(deepcopy(initial_values))
+            self._parse_intracellular_settings(intracellular_data['settings'], holder)
+        if 'initial_values' in intracellular_data['settings']:
+            intracellular_data['initial_values'] = intracellular_data['settings'].pop('initial_values')
         
         # Parse mapping
         mapping_elem = intracellular_elem.find('mapping')
         if mapping_elem is not None:
+            intracellular_data['mapping'] = {'inputs': [], 'outputs': []}
             self._parse_intracellular_mapping(intracellular_data['mapping'], mapping_elem)
         
         # Store in phenotype
@@ -1815,6 +1830,11 @@ class CellTypeModule(BaseModule):
                 inheritance_data = {}
                 if child.get('global'):
                     inheritance_data['global'] = child.get('global').lower() == 'true'
+                inheritance_data['nodes'] = [
+                    {'intracellular_name': node.get('intracellular_name'),
+                     'value': (node.text or '').strip().lower() in ('true', '1', 'yes')}
+                    for node in child.findall('inherit_node')
+                ]
                 settings_data['inheritance'] = inheritance_data
             elif child.tag == 'mutations':
                 # Parse mutations
