@@ -159,3 +159,11 @@ only the final segment (`ssr_growth_factor` targets `factor`). Authoring
 rejects these tokens; imported XML is preserved and validation reports the
 requested and interpreted names. Direct `PC_substrate="growth_factor"`
 mappings remain supported.
+
+For configurations using both MaBoSS and RoadRunner, keep the default cell
+(name `default` or ID 0) free of an intracellular model, and attach the two
+backends to separate children. PhysiCell 1.14.2 may initialize a parent's
+already cloned solver when a child requests another backend. Compatibility
+warnings name the parent and child, including implicit inheritance in emitted
+XML. Python preservation of mixed XML is tested; native dispatch with both
+addons compiled and Studio GUI open/save/reopen remain pending.

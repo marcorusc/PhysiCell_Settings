@@ -35,3 +35,30 @@ class IntracellularModule:
             for name, cell in self._config.cell_types.cell_types.items()
             if 'intracellular' in cell['phenotype']
         }
+
+    def compatibility_warnings(self):
+        """Warn when the native reader could initialize a cloned wrong solver."""
+        cells = self._config.cell_types.cell_types
+        backends = self.get_backends()
+        defaults = [name for name, cell in cells.items()
+                    if name == 'default' or cell.get('ID') == 0]
+        warnings = []
+        for name, backend in backends.items():
+            parents = []
+            explicit = cells[name].get('parent_type')
+            if explicit and explicit != name:
+                parents.append((explicit, 'configured'))
+            # The writer materializes definitions without parent_type, so the
+            # emitted child's native parent is still the effective default.
+            parents.extend((parent, 'emitted implicit') for parent in defaults if parent != name)
+            seen = set()
+            for parent, context in parents:
+                parent_backend = backends.get(parent)
+                if parent in seen or parent_backend is None or parent_backend == backend:
+                    continue
+                seen.add(parent)
+                warnings.append(
+                    f"Cell '{name}' ({backend}): mixed backend inheritance from {context} "
+                    f"parent '{parent}' ({parent_backend}) can initialize the parent's cloned solver "
+                    'in PhysiCell 1.14.2. Use a model-free default; native mixed-addon dispatch is unverified.')
+        return warnings

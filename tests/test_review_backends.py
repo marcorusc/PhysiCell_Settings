@@ -86,3 +86,39 @@ def test_incoming_duplicate_and_malformed_maps_retained_for_diagnostics():
     assert any('exactly one' in issue for issue in issues)
     maps = cfg.cell_types.cell_types['cell']['phenotype']['intracellular']['maps']
     assert [m['sbml_species'] for m in maps] == ['New', 'Duplicate', 'Malformed']
+
+
+@pytest.mark.parametrize('default_backend', ['roadrunner', 'maboss'])
+@pytest.mark.parametrize('explicit', [False, True])
+def test_cross_backend_inheritance_warns_for_emitted_default(default_backend, explicit, tmp_path, capsys):
+    cfg = PhysiCellConfig()
+    cfg.cell_types.add_cell_type('base')
+    cfg.cell_types.add_cell_type('child', parent_type='base' if explicit else 'child')
+    def attach(name, backend):
+        if backend == 'roadrunner':
+            cfg.roadrunner.add_intracellular_model(name, 'model.xml')
+        else:
+            cfg.physiboss.add_intracellular_model(name)
+    attach('base', default_backend)
+    attach('child', 'maboss' if default_backend == 'roadrunner' else 'roadrunner')
+    warnings = cfg.roadrunner.compatibility_warnings()
+    assert any(all(text in w for text in ('base', 'child', 'roadrunner', 'maboss', 'inherit')) for w in warnings)
+    xml = cfg.generate_xml()
+    assert 'parent_type=' not in xml
+    loaded = PhysiCellConfig.from_xml_string(xml)
+    assert any('backend' in w and 'base' in w and 'child' in w for w in loaded.roadrunner.compatibility_warnings())
+    path = tmp_path / 'settings.xml'
+    path.write_text(xml)
+    main([str(path)])
+    assert 'backend' in capsys.readouterr().out
+
+
+def test_explicit_cross_backend_parent_and_safe_controls():
+    cfg = config()  # Model-free ID 0.
+    cfg.cell_types.add_cell_type('boolean', parent_type='cell')
+    cfg.physiboss.add_intracellular_model('boolean', replace=True)
+    assert any('cell' in w and 'boolean' in w and 'backend' in w for w in cfg.roadrunner.compatibility_warnings())
+    cfg.cell_types.cell_types['boolean']['parent_type'] = 'default'
+    assert not any('backend inheritance' in w for w in cfg.roadrunner.compatibility_warnings())
+    cfg.cell_types.add_cell_type('same', parent_type='cell')
+    assert not any('backend inheritance' in w for w in cfg.roadrunner.compatibility_warnings())

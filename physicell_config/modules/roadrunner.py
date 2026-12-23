@@ -202,7 +202,7 @@ class RoadRunnerModule(BaseModule):
 
     def compatibility_warnings(self):
         """Report pinned PhysiCell 1.14.2 runtime limits separately from errors."""
-        warnings = []
+        warnings = self._config.intracellular.compatibility_warnings()
         for name, backend in self._config.intracellular.get_backends().items():
             if backend == 'roadrunner':
                 warnings.append(f"Cell '{name}': PhysiCell 1.14.2 ignores XML intracellular_dt; "
