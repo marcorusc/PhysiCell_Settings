@@ -1,0 +1,75 @@
+"""Regressions for the model-preservation and packaging audit findings."""
+
+import copy
+import importlib.util
+import io
+import re
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from contextlib import redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from physicell_config import PhysiCellConfig
+from physicell_config.xml_loader import XMLLoadingError
+
+
+class AuditRegressions(unittest.TestCase):
+    def config(self, cell="cell"):
+        cfg = PhysiCellConfig()
+        cfg.substrates.add_substrate("oxygen")
+        cfg.cell_types.add_cell_type(cell)
+        return cfg
+
+    def roundtrip(self, cfg):
+        return PhysiCellConfig.from_xml_string(cfg.generate_xml())
+
+    def phenotype(self, cfg, cell="cell"):
+        return cfg.cell_types.cell_types[cell]["phenotype"]
+
+    def test_A01_preserve_rates_targeting_default(self):
+        for field in ("attack_rates", "live_phagocytosis_rates", "fusion_rates",
+                      "transformation_rates"):
+            with self.subTest(field=field):
+                cfg = self.config("default")
+                phenotype = self.phenotype(cfg, "default")
+                section = ("cell_transformations" if field == "transformation_rates"
+                           else "cell_interactions")
+                phenotype[section][field]["default"] = 0.7
+                cfg.generate_xml()
+                self.assertEqual(phenotype[section][field]["default"], 0.7)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    def test_A10_copy_preserves_in_memory_rules(self):
+        cfg = self.config()
+        cfg.cell_rules.update_context_from_config(cfg)
+        cfg.cell_rules.add_rule("cell", "oxygen", "increases", "apoptosis")
+        self.assertEqual(cfg.copy().cell_rules.get_rules(), cfg.cell_rules.get_rules())
+
+
+
+
+
+
+
+
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -10,6 +10,7 @@ from typing import Dict, Any, List, Optional, Tuple, TYPE_CHECKING
 import xml.etree.ElementTree as ET
 import csv
 import os
+from copy import deepcopy
 from .base import BaseModule
 from ..config.embedded_signals_behaviors import get_signals_behaviors
 
@@ -649,11 +650,11 @@ class CellRulesModule(BaseModule):
     
     def get_rules(self) -> List[Dict[str, Any]]:
         """Return a copy of all stored rule dictionaries."""
-        return self.rules.copy()
+        return deepcopy(self.rules)
     
     def get_rulesets(self) -> Dict[str, Dict[str, Any]]:
         """Return a copy of the registered rulesets."""
-        return self.rulesets.copy()
+        return deepcopy(self.rulesets)
     
     def clear_rules(self) -> None:
         """Remove every rule from the internal list."""

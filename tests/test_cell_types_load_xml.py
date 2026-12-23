@@ -102,6 +102,9 @@ def roundtrip_config(tmp_path: Path):
     }
 
     xml_path = tmp_path / "roundtrip.xml"
+    # Export normalizes an isolated copy; prepare the expected normalized state
+    # explicitly rather than relying on saving to mutate the source model.
+    cfg.cell_types.update_all_cell_types_for_interactions()
     cfg.save_xml(str(xml_path))
 
     reloaded = PhysiCellConfig()

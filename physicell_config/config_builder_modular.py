@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 from xml.dom import minidom
 from typing import Dict, Any, List, Optional, Tuple, Union
 import os
+import copy
 from pathlib import Path
 
 # Import modules
@@ -156,26 +157,18 @@ class PhysiCellConfig:
         Returns:
             New PhysiCellConfig instance with identical configuration
         """
-        # Create XML representation and load into new instance
-        xml_content = self.generate_xml()
-        return self.from_xml_string(xml_content)
-        
+        return copy.deepcopy(self)
+
+    def _adopt(self, candidate: 'PhysiCellConfig') -> None:
+        """Commit a successfully loaded candidate and rebind its modules."""
+        self.__dict__ = candidate.__dict__
+        for module in self.__dict__.values():
+            if getattr(module, '_config', None) is candidate:
+                module._config = self
+
     def _reset_to_defaults(self) -> None:
         """Reset configuration to default state."""
-        # Reinitialize all modules to default state
-        self.domain = DomainModule(self)
-        self.substrates = SubstrateModule(self)
-        self.cell_types = CellTypeModule(self)
-        self.cell_rules = CellRulesModule(self)
-        self.physiboss = PhysiBoSSModule(self)
-        self.options = OptionsModule(self)
-        self.initial_conditions = InitialConditionsModule(self)
-        self.save_options = SaveOptionsModule(self)
-
-        # Reset other attributes
-        self.user_parameters = {}
-        self._add_standard_user_parameters()
-        self._ensure_default_substrate()
+        self._adopt(type(self)())
     
     def _add_standard_user_parameters(self) -> None:
         """Initialize standard user parameters that appear in PhysiCell templates."""
@@ -322,6 +315,10 @@ class PhysiCellConfig:
                 param_elem.text = str(param['value'])
 
     def generate_xml(self) -> str:
+        """Generate XML without modifying the source configuration."""
+        return self.copy()._generate_xml()
+
+    def _generate_xml(self) -> str:
         """Generate the complete XML configuration."""
         # Ensure default substrate exists if no substrates are defined
         self._add_default_substrate_if_needed()

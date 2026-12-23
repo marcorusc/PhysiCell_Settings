@@ -8,6 +8,7 @@ The class ultimately serializes all definitions to XML under the
 """
 
 from typing import Dict, Any, List, Optional, Tuple
+from copy import deepcopy
 import xml.etree.ElementTree as ET
 from .base import BaseModule
 from .config_loader import config_loader
@@ -79,7 +80,7 @@ class CellTypeModule(BaseModule):
                 current_secretion['substrate'] = default_params.copy()
         else:
             # Remove the default 'substrate' entry if real substrates are defined
-            if 'substrate' in current_secretion:
+            if 'substrate' not in all_substrates and 'substrate' in current_secretion:
                 del current_secretion['substrate']
             
             # Add missing substrates with default parameters
@@ -92,22 +93,13 @@ class CellTypeModule(BaseModule):
         if 'advanced_chemotaxis' in motility and 'chemotactic_sensitivities' in motility['advanced_chemotaxis']:
             sensitivities = motility['advanced_chemotaxis']['chemotactic_sensitivities']
             
-            # If no substrates are explicitly defined, keep only the default 'substrate' entry
-            if len(all_substrates) == 0:
-                sensitivities.clear()
+            if all_substrates:
+                if 'substrate' not in all_substrates:
+                    sensitivities.pop('substrate', None)
+                for substrate_name in all_substrates:
+                    sensitivities.setdefault(substrate_name, 0.0)
+            elif not sensitivities:
                 sensitivities['substrate'] = 0.0
-            else:
-                user_defined = any(name != 'substrate' for name in sensitivities.keys())
-                
-                if not user_defined:
-                    # Replace placeholder with actual microenvironment substrates
-                    sensitivities.clear()
-                    for substrate_name in all_substrates.keys():
-                        sensitivities[substrate_name] = 0.0
-                else:
-                    # User provided explicit substrates—remove placeholder if it still exists
-                    if 'substrate' in sensitivities:
-                        del sensitivities['substrate']
     
     def _default_phenotype(self) -> Dict[str, Any]:
         """Create default phenotype parameters."""
@@ -379,7 +371,8 @@ class CellTypeModule(BaseModule):
             existing = self.cell_types[cell_type_name]['phenotype']['mechanics'].get(
                 'cell_adhesion_affinities', {})
             # Remove placeholder
-            existing.pop('default', None)
+            if 'default' not in all_names:
+                existing.pop('default', None)
             new_affinities = {}
             for name in all_names:
                 new_affinities[name] = existing.get(name, default_affinity)
@@ -648,7 +641,7 @@ class CellTypeModule(BaseModule):
             raise ValueError(f"Cell type '{cell_type}' not found")
         
         # Validate substrate name - it should not be the default placeholder
-        if substrate == 'substrate':
+        if substrate == 'substrate' and substrate not in self._config.substrates.substrates:
             raise ValueError("Substrate name cannot be the default placeholder 'substrate'. Use a real substrate name.")
         
         # Validate direction
@@ -680,7 +673,7 @@ class CellTypeModule(BaseModule):
         
         # Validate substrate names - they should not be the default placeholder
         for substrate in substrate_sensitivities.keys():
-            if substrate == 'substrate':
+            if substrate == 'substrate' and substrate not in self._config.substrates.substrates:
                 raise ValueError("Substrate name cannot be the default placeholder 'substrate'. Use real substrate names.")
         
         motility = self.cell_types[cell_type]['phenotype']['motility']
@@ -725,48 +718,24 @@ class CellTypeModule(BaseModule):
         contain an entry for every defined cell type (using ``0.0`` as the
         default rate).  Existing non-default entries are preserved.
         """
-        all_names = list(self.cell_types.keys())
-        for cell_type_name in all_names:
-            ct = self.cell_types[cell_type_name]
-            interactions = ct['phenotype']['cell_interactions']
-            transformations = ct['phenotype']['cell_transformations']
-
-            # --- live_phagocytosis_rates ---
-            rates = interactions.get('live_phagocytosis_rates', {})
-            # Remove placeholder "default" key if real cell types exist
-            if 'default' in rates and len(all_names) > 0:
-                default_val = rates.pop('default')
-            new_rates = {}
-            for name in all_names:
-                new_rates[name] = rates.get(name, 0.0)
-            interactions['live_phagocytosis_rates'] = new_rates
-
-            # --- attack_rates ---
-            rates = interactions.get('attack_rates', {})
-            if 'default' in rates and len(all_names) > 0:
-                rates.pop('default')
-            new_rates = {}
-            for name in all_names:
-                new_rates[name] = rates.get(name, 0.0)
-            interactions['attack_rates'] = new_rates
-
-            # --- fusion_rates ---
-            rates = interactions.get('fusion_rates', {})
-            if 'default' in rates and len(all_names) > 0:
-                rates.pop('default')
-            new_rates = {}
-            for name in all_names:
-                new_rates[name] = rates.get(name, 0.0)
-            interactions['fusion_rates'] = new_rates
-
-            # --- transformation_rates ---
-            rates = transformations.get('transformation_rates', {})
-            if 'default' in rates and len(all_names) > 0:
-                rates.pop('default')
-            new_rates = {}
-            for name in all_names:
-                new_rates[name] = rates.get(name, 0.0)
-            transformations['transformation_rates'] = new_rates
+        all_names = list(self.cell_types)
+        for cell in self.cell_types.values():
+            phenotype = cell['phenotype']
+            containers = (
+                (phenotype['cell_interactions'], 'live_phagocytosis_rates'),
+                (phenotype['cell_interactions'], 'attack_rates'),
+                (phenotype['cell_interactions'], 'fusion_rates'),
+                (phenotype['cell_transformations'], 'transformation_rates'),
+            )
+            for container, field in containers:
+                rates = container.get(field, {}).copy()
+                if 'default' not in all_names and rates.get('default') == 0:
+                    rates.pop('default')
+                normalized = {name: rates.get(name, 0.0) for name in all_names}
+                # Keep unresolved explicit targets so validation can report them;
+                # serialization must not silently erase a configured rate.
+                normalized.update({name: value for name, value in rates.items() if name not in normalized})
+                container[field] = normalized
 
     def add_to_xml(self, parent: ET.Element) -> None:
         """Add cell types configuration to XML."""
@@ -1075,7 +1044,8 @@ class CellTypeModule(BaseModule):
             
             # Handle substrate - use specified substrate or first available substrate
             substrate_name = None
-            if 'substrate' in chemo_data and chemo_data['substrate'] != 'substrate':
+            if 'substrate' in chemo_data and (chemo_data['substrate'] != 'substrate'
+                                             or 'substrate' in self._config.substrates.substrates):
                 substrate_name = chemo_data['substrate']
             else:
                 # Get first available substrate as default
@@ -1863,7 +1833,7 @@ class CellTypeModule(BaseModule):
     
     def get_cell_types(self) -> Dict[str, Dict[str, Any]]:
         """Get all cell types."""
-        return self.cell_types.copy()
+        return deepcopy(self.cell_types)
     
     def cell_type_exists(self, cell_type: str) -> bool:
         """Check if a cell type exists."""
