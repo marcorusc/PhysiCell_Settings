@@ -144,6 +144,9 @@ python audit/reproduce_findings.py
 inspection is explicit. Standard-library SBML checks inspect structure and
 species references; full solver loading requires the optional extra.
 
+The [upstream ODE energy regression](docs/ode-energy-equivalence.md) reconstructs
+the complete released example through Python and provides an opt-in native
+runner and manual CI workflow to compare its full simulation trajectory.
 
 See [contribution guidance](CONTRIBUTING.md), the
 [audit](docs/audit-2026-12-23.md), and [API reference](docs/api_reference.md).

@@ -26,13 +26,18 @@
   authoring/export using RoadRunner's existing API through the `sbml` extra.
 - Initial/current-state export control, a runnable example, pinned upstream
   settings fixture, and regression/numerical/package checks.
+- Complete Python construction of the upstream ODE energy example, explicit
+  XML layout selection, and an opt-in full-duration native comparison runner
+  with an unchanged-settings repeat control.
 
 ### Compatibility
 - Export materializes inherited phenotype values and keeps imported cell IDs.
 - Getter results for cells and rules are independent copies.
-- RoadRunner settings follow PhysiCell 1.14.2 / Studio 2.48.0. The addon
-  ignores the XML timestep and requires project-specific coupling.
-  Full native example and Studio interoperability checks remain separate.
+- RoadRunner settings follow PhysiCell 1.14.2 / Studio 2.48.0. The complete
+  upstream ODE energy example reproduces all 186 settings elements and matches
+  every saved native state in a full one-thread simulation pair. Unchanged
+  ten-thread repeats vary. Studio GUI interoperability remains untested. The
+  pinned addon ignores the XML timestep and requires project-specific coupling.
 
 
 All notable changes to the PhysiCell Configuration Builder will be documented in this file.
@@ -329,4 +334,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to contribute to this 
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Distribution metadata identifies this project as GPLv3; see [LICENSE](LICENSE).

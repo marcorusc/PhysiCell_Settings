@@ -69,8 +69,8 @@ latest published release.
   in the normal suite and pass, without expected-failure markers.
 - Added broader state/inheritance/merge tests and namespace-aware SBML checks,
   an unmodified pinned PhysiCell ODE settings fixture, and real solver tests.
-- Base suite: 147 tests pass; native-only module skips when the optional solver
-  is absent. With libRoadRunner 2.12.0 on Python 3.13.13: 149 tests pass.
+- Base suite: 160 tests pass; native-only module skips when the optional solver
+  is absent. With libRoadRunner 2.12.0 on Python 3.13.13: 162 tests pass.
 - The native numerical check reproduces exponential decay and verifies that
   initial-state export and current simulated-state export remain distinct.
 - Existing exact XML snapshots continue to pass. Strict MkDocs build and local
@@ -81,10 +81,18 @@ latest published release.
   and a wheel smoke check outside the checkout. Those remote jobs have not
   been run for these uncommitted changes. Python 3.8 syntax was checked locally;
   runtime matrix validation remains with CI.
-- Milestone 6 follows in the native ODE regression layer: full settings
-  reconstruction, compiled coupling, original-settings repeat controls,
-  and deterministic trajectory comparison. Studio GUI interoperability
-  and the existing license discrepancy still need separate review.
+- The compiled PhysiCell milestone now has a complete upstream `ode_energy`
+  regression: Python constructs all 186 settings elements; two full one-thread
+  runs match across all 359 output artifacts after wall-clock normalization,
+  including 103 byte-identical MAT files and 1,680,964 numerical values.
+  Unchanged ten-thread original repeats vary, so exact trajectory equivalence
+  is limited to the deterministic pair. See the
+  [recorded result and reproduction protocol](ode-energy-equivalence.md).
+- Added an opt-in native runner and manual CI workflow for that five-run
+  protocol. The new workflow has not been executed remotely.
+- Milestone 6 remains for real Studio open/save/reopen, testing any new
+  project-specific coupling beyond the pinned example, and settling the
+  existing LICENSE additional terms/full-text discrepancy before release.
 - Broader improvements intentionally remain future work: full SBML consistency
   and dimensional validation, automatic CSV generation for geometry helpers,
   and preservation of all unfamiliar non-intracellular XML extensions.

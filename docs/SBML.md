@@ -127,8 +127,11 @@ not silently change future simulation initial conditions. See the
 
 The settings format follows the pinned **PhysiCell 1.14.2** and **Studio 2.48.0**
 sources linked in the [audit](audit-2026-12-23.md). The current checks do not
-constitute a Studio GUI integration test. Full native example equivalence
-is covered separately by the next layer of this review stack.
+constitute a Studio GUI integration test. The released `ode_energy` example
+has passed a complete compiled PhysiCell regression with the original SBML
+and C++ coupling: all 186 settings elements match, and all saved numerical
+states match exactly in a one-thread pair. Original ten-thread repeats vary.
+See the [native regression result and protocol](ode-energy-equivalence.md).
 
 These remain the latest published releases as verified on December 23, 2026;
 the locally tested libRoadRunner 2.12.0 is also the latest published release.
