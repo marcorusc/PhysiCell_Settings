@@ -167,3 +167,10 @@ already cloned solver when a child requests another backend. Compatibility
 warnings name the parent and child, including implicit inheritance in emitted
 XML. Python preservation of mixed XML is tested; native dispatch with both
 addons compiled and Studio GUI open/save/reopen remain pending.
+
+Attaching either backend to a cell that already has a model now requires
+`replace=True`, including MaBoSS-to-MaBoSS replacement. This prevents silent
+loss of mappings, mutations and initial values. Existing callers that intended
+to discard the old model should pass that flag; use settings/mapping methods
+when editing the existing model instead. Inherited template initialization is
+unchanged.

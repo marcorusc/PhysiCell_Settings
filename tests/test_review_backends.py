@@ -122,3 +122,48 @@ def test_explicit_cross_backend_parent_and_safe_controls():
     assert not any('backend inheritance' in w for w in cfg.roadrunner.compatibility_warnings())
     cfg.cell_types.add_cell_type('same', parent_type='cell')
     assert not any('backend inheritance' in w for w in cfg.roadrunner.compatibility_warnings())
+
+
+@pytest.mark.parametrize('prefix', ['ssr', 'ssd', 'ser', 'sur', None])
+def test_roadrunner_substrate_dependencies_are_exact_and_atomic(prefix):
+    cfg = config()
+    cfg.substrates.add_substrate('oxygen2')
+    target = 'oxygen' if prefix is None else prefix + '_oxygen'
+    add = cfg.roadrunner.add_substrate_mapping if prefix is None else cfg.roadrunner.add_phenotype_mapping
+    add('cell', target, 'S')
+    xml = cfg.generate_xml()
+    with pytest.raises(ValueError, match='referenced'):
+        cfg.substrates.remove_substrate('oxygen')
+    assert cfg.generate_xml() == xml
+    cfg.substrates.remove_substrate('oxygen2')
+    cfg.cell_types.cell_types['cell']['phenotype']['intracellular']['maps'].clear()
+    cfg.substrates.remove_substrate('oxygen')
+    assert cfg.substrates.get_substrates() == {}
+    assert 'oxygen' not in cfg.cell_types.cell_types['cell']['phenotype']['secretion']
+
+
+@pytest.mark.parametrize('existing', ['maboss', 'roadrunner'])
+@pytest.mark.parametrize('replacement', ['maboss', 'roadrunner'])
+def test_replacement_requires_explicit_opt_in(existing, replacement):
+    cfg = config()
+    if existing == 'maboss':
+        cfg.physiboss.add_intracellular_model('cell', bnd_filename='keep.bnd', cfg_filename='keep.cfg', replace=True)
+        cfg.physiboss.add_intracellular_input('cell', 'oxygen', 'X')
+        cfg.physiboss.add_intracellular_mutation('cell', 'X', True)
+        cfg.physiboss.add_intracellular_initial_value('cell', 'X', 1)
+        cfg.physiboss.set_intracellular_settings('cell', intracellular_dt=3)
+    else:
+        cfg.roadrunner.add_substrate_mapping('cell', 'oxygen', 'S')
+    before = copy.deepcopy(cfg.cell_types.cell_types)
+    xml = cfg.generate_xml()
+    def attach(replace=False):
+        if replacement == 'maboss':
+            cfg.physiboss.add_intracellular_model('cell', bnd_filename='new.bnd', replace=replace)
+        else:
+            cfg.roadrunner.add_intracellular_model('cell', 'new.xml', replace=replace)
+    with pytest.raises(ValueError, match='replace|different'):
+        attach()
+    assert cfg.cell_types.cell_types == before
+    assert cfg.generate_xml() == xml
+    attach(True)
+    assert cfg.intracellular.get_backends()['cell'] == replacement

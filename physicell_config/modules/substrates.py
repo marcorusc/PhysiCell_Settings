@@ -121,7 +121,9 @@ class SubstrateModule(BaseModule):
             outputs = intracellular.get('mapping', {}).get('outputs', [])
             if ((basic.get('enabled') and basic.get('substrate') == name)
                     or (advanced.get('enabled') and name in advanced.get('chemotactic_sensitivities', {}))
-                    or any(item.get('PC_substrate') == name for item in maps)
+                    or any(item.get('PC_substrate') == name or item.get('PC_phenotype') in
+                           {prefix + name for prefix in ('ssr_', 'ssd_', 'ser_', 'sur_')}
+                           for item in maps)
                     or any(item.get('physicell_name') in behaviors for item in outputs)
                     or any(item.get('physicell_name') in (name, 'intracellular ' + name) for item in inputs)):
                 raise ValueError(f"Substrate '{name}' is referenced by cell '{cell_name}'")
