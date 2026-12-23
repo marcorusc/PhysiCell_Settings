@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Fixed
+- Compare native runtime asset inventories recursively in both directions and
+  require referenced SBML assets before claiming verified reuse.
+- Reject malformed run-manifest schemas and atomically replace stale success
+  reports with descriptive verification failures.
 - Match native default inheritance and omitted-solver behavior; preserve partial
   secretion and named target edits, reserve retained IDs, and guard dependencies.
 - Merge inherited RoadRunner maps, reject unsafe underscore phenotype tokens,

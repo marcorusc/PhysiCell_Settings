@@ -22,6 +22,7 @@ import struct
 import subprocess
 import sys
 import time
+import tempfile
 import xml.etree.ElementTree as ET
 
 
@@ -323,10 +324,25 @@ def verify(args):
                        'SVG elapsed-wall-time footer only'],
         runs=summaries, comparisons=comparisons,
         acceptance='Exact equality of every saved numerical value and remaining artifact in the one-thread pair; original 10-thread comparisons reported separately.')
-    args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    write_report(args.report, report)
     print(json.dumps(comparisons, indent=2))
     return 0 if passed else 1
+
+
+def write_report(path, report):
+    """Replace success/failure reports atomically after the full JSON is written."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=str(path.parent),
+                                         prefix=path.name + '.', suffix='.tmp', delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(report, stream, indent=2)
+            stream.write('\n')
+        temporary.replace(path)
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
 
 
 def main(argv=None):
@@ -337,8 +353,7 @@ def main(argv=None):
         failure = dict(schema_version=2, passed=False, provenance_verified=False,
                        error=str(exc), reused_existing_runs=args.reuse_runs,
                        tested_at_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
-        args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(json.dumps(failure, indent=2) + '\n', encoding='utf-8')
+        write_report(args.report, failure)
         print('Native verification failed: ' + str(exc), file=sys.stderr)
         return 1
 

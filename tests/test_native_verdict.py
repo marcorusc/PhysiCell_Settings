@@ -99,3 +99,55 @@ def test_reuse_requires_referenced_sbml_even_if_removed_from_both_inventories(sy
     assert runner.main(args + ['--reuse-runs']) == 1
     data = json.loads(report.read_text())
     assert not data['passed'] and 'Toy_Metabolic_Model.xml' in data['error']
+
+
+@pytest.mark.parametrize('corruption', ['null', '[]', '1', 'true', '"text"', '{',
+    'missing:execution', 'missing:config_inventory', 'missing:output_inventory',
+    'missing:run_id', 'missing:run_directory', 'missing:threads',
+    'type:run_id', 'type:started_at_utc', 'type:finished_at_utc', 'type:completion',
+    'type:execution', 'type:config_inventory', 'type:output_inventory', 'type:threads',
+    'type:schema_version', 'type:status', 'bad-inventory'])
+def test_invalid_manifest_replaces_previous_success_atomically(synthetic_runs, corruption):
+    import json
+    from audit.native_run_manifest import MANIFEST
+    runner, args, assets, work, report = synthetic_runs
+    assert runner.main(args) == 0
+    old = json.loads(report.read_text())
+    old['tested_at_utc'] = '2000-01-01T00:00:00Z'
+    report.write_text(json.dumps(old))
+    manifest = work/'runs/generated'/MANIFEST
+    data = json.loads(manifest.read_text())
+    if corruption.startswith('missing:'):
+        data.pop(corruption.split(':')[1])
+        payload = json.dumps(data)
+    elif corruption.startswith('type:'):
+        data[corruption.split(':')[1]] = []
+        payload = json.dumps(data)
+    elif corruption == 'bad-inventory':
+        data['config_inventory']['PhysiCell_settings.xml'] = None
+        payload = json.dumps(data)
+    else:
+        payload = corruption
+    manifest.write_text(payload)
+    assert runner.main(args + ['--reuse-runs']) == 1
+    failure = json.loads(report.read_text())
+    assert failure['passed'] is False and failure['provenance_verified'] is False
+    assert failure['tested_at_utc'] != old['tested_at_utc']
+    assert 'generated' in failure['error'] and 'manifest' in failure['error'].lower()
+    assert manifest.read_text() == payload
+
+
+
+def test_report_replacement_preserves_previous_json_if_serialization_fails(tmp_path):
+    import json
+    from audit.verify_ode_energy import write_report
+    report = tmp_path/'report.json'
+    write_report(report, {'passed': False, 'error': 'previous result'})
+    previous = report.read_bytes()
+    with pytest.raises(TypeError):
+        write_report(report, {'invalid': object()})
+    assert report.read_bytes() == previous
+    assert json.loads(report.read_text())['passed'] is False
+    assert list(tmp_path.glob('report.json.*.tmp')) == []
+    write_report(report, {'passed': True})
+    assert json.loads(report.read_text()) == {'passed': True}

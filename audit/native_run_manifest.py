@@ -5,6 +5,8 @@ build or proof that an archive matches a Git revision.
 """
 import hashlib
 import json
+import math
+from datetime import datetime
 from pathlib import Path
 import subprocess
 import time
@@ -95,16 +97,49 @@ def complete_manifest(run, manifest, completion):
     save_manifest(run, manifest)
 
 
+def _validate_manifest_schema(manifest, run):
+    def invalid(field):
+        raise ValueError('Malformed run manifest field ' + field + ': ' + str(run))
+
+    if not isinstance(manifest, dict):
+        invalid('root (expected JSON object)')
+    fields = dict(schema_version=int, run_id=str, run_directory=str,
+                  started_at_utc=str, finished_at_utc=str, status=str, threads=int,
+                  execution=dict, completion=dict, config_inventory=dict, output_inventory=dict)
+    for field, kind in fields.items():
+        value = manifest.get(field)
+        if not isinstance(value, kind) or isinstance(value, bool) or not value:
+            invalid(field)
+    if manifest['schema_version'] != 1 or manifest['status'] != 'complete' or manifest['threads'] < 1:
+        invalid('schema_version/status/threads')
+    for field in ('started_at_utc', 'finished_at_utc'):
+        try:
+            datetime.strptime(manifest[field], '%Y-%m-%dT%H:%M:%SZ')
+        except ValueError:
+            invalid(field)
+    if 'settings_package_git_head' not in manifest or not isinstance(manifest['settings_package_git_head'], (str, type(None))):
+        invalid('settings_package_git_head')
+    final_time = manifest['completion'].get('final_time_minutes')
+    if isinstance(final_time, bool) or not isinstance(final_time, (int, float)) or not math.isfinite(final_time):
+        invalid('completion.final_time_minutes')
+    for field in ('config_inventory', 'output_inventory'):
+        for path, record in manifest[field].items():
+            if not isinstance(path, str) or not path or not isinstance(record, dict):
+                invalid(field + '/' + str(path))
+            size, checksum = record.get('bytes'), record.get('sha256')
+            if (isinstance(size, bool) or not isinstance(size, int) or size < 0
+                    or not isinstance(checksum, str) or len(checksum) != 64
+                    or any(char not in '0123456789abcdef' for char in checksum)):
+                invalid(field + '/' + path)
+
+
 def validate_manifest(run, identity, threads):
     run = Path(run).resolve()
     try:
         manifest = json.loads((run / MANIFEST).read_text(encoding='utf-8'))
     except (OSError, ValueError) as exc:
         raise ValueError('Verified reuse requires an execution-time run manifest: ' + str(run)) from exc
-    if (manifest.get('schema_version') != 1 or manifest.get('status') != 'complete'
-            or not manifest.get('run_id') or not manifest.get('started_at_utc')
-            or not manifest.get('finished_at_utc') or not manifest.get('completion')):
-        raise ValueError('Incomplete or malformed run manifest: ' + str(run))
+    _validate_manifest_schema(manifest, run)
     checks = dict(run_directory=str(run), execution=identity, threads=threads,
                   config_inventory=inventory(run / 'config'), output_inventory=inventory(run / 'output'))
     for key, expected in checks.items():
