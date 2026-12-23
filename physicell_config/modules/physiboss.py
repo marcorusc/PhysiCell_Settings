@@ -24,6 +24,15 @@ class PhysiBoSSModule(BaseModule):
         if not valid:
             raise ValueError(f"{name} must be a finite non-negative number, got {value!r}")
 
+    @staticmethod
+    def _numeric_node_value(value):
+        """MaBoSS reads node values as doubles, including Boolean mutations."""
+        if isinstance(value, bool):
+            return int(value)
+        if isinstance(value, str) and value.strip().lower() in ('true', 'false'):
+            return int(value.strip().lower() == 'true')
+        return value
+
     # ============================================================================
     # HELPER METHODS
     # ============================================================================
@@ -253,7 +262,7 @@ class PhysiBoSSModule(BaseModule):
         # Add mutation
         mutation = {
             'intracellular_name': intracellular_name,
-            'value': str(value).lower() if isinstance(value, bool) else str(value)
+            'value': self._numeric_node_value(value)
         }
         cell_type['phenotype']['intracellular']['settings']['mutations'].append(mutation)
 
@@ -293,7 +302,7 @@ class PhysiBoSSModule(BaseModule):
         if 'initial_values' in intracellular and intracellular['initial_values']:
             initial_values_elem = self._create_element(intracellular_elem, "initial_values")
             for init_val in intracellular['initial_values']:
-                init_elem = self._create_element(initial_values_elem, "initial_value", init_val['value'])
+                init_elem = self._create_element(initial_values_elem, "initial_value", self._numeric_node_value(init_val['value']))
                 init_elem.set("intracellular_name", init_val['intracellular_name'])
         
         # Add settings
@@ -321,7 +330,7 @@ class PhysiBoSSModule(BaseModule):
             if 'mutations' in settings and settings['mutations']:
                 mutations_elem = self._create_element(settings_elem, "mutations")
                 for mutation in settings['mutations']:
-                    mutation_elem = self._create_element(mutations_elem, "mutation", mutation['value'])
+                    mutation_elem = self._create_element(mutations_elem, "mutation", self._numeric_node_value(mutation['value']))
                     mutation_elem.set("intracellular_name", mutation['intracellular_name'])
         
         # Add mapping

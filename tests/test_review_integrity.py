@@ -63,7 +63,7 @@ def test_solver_partial_inheritance_and_unrelated_merge():
         <settings><intracellular_dt>3</intracellular_dt></settings>
       </intracellular></phenotype></cell_definition>
       <cell_definition name="child" ID="2" parent_type="parent"><phenotype>
-        <intracellular type="maboss"><settings><intracellular_dt>4</intracellular_dt></settings></intracellular>
+        <intracellular type="maboss"><bnd_filename>b.bnd</bnd_filename><cfg_filename>b.cfg</cfg_filename><settings><intracellular_dt>4</intracellular_dt></settings></intracellular>
       </phenotype></cell_definition>
       <cell_definition name="grandchild" ID="3" parent_type="child"/>''')
     before = copy.deepcopy(cfg.cell_types.cell_types)
@@ -72,7 +72,7 @@ def test_solver_partial_inheritance_and_unrelated_merge():
     assert cfg.cell_types.cell_types['parent'] == before['parent']
     assert 'intracellular' not in before['grandchild']['phenotype']
     assert before['child']['phenotype']['intracellular']['settings']['intracellular_dt'] == 4
-    assert before['child']['phenotype']['intracellular']['bnd_filename'] == 'a.bnd'
+    assert before['child']['phenotype']['intracellular']['bnd_filename'] == 'b.bnd'
 
 
 def test_ambiguous_native_default_rejected():
@@ -214,3 +214,202 @@ def test_physiboss_output_guards_substrate_removal(behavior):
     assert 'oxygen' not in phenotype['secretion']
     assert 'oxygen' not in phenotype['motility']['advanced_chemotaxis']['chemotactic_sensitivities']
     assert 'oxygen2' in cfg.substrates.get_substrates()
+
+
+@pytest.mark.parametrize('mode', ['full', 'new-child', 'patch'])
+def test_maboss_complete_definition_resets_but_patch_preserves(mode):
+    parent = """<cell_definition name="parent" ID="0"><phenotype>
+      <intracellular type="maboss"><bnd_filename>A.bnd</bnd_filename><cfg_filename>A.cfg</cfg_filename>
+      <initial_values><initial_value intracellular_name="X">0.7</initial_value></initial_values>
+      <settings><intracellular_dt>3</intracellular_dt><scaling>2</scaling>
+        <mutations><mutation intracellular_name="X">1</mutation></mutations>
+        <inheritance global="true"><inherit_node intracellular_name="X">true</inherit_node></inheritance>
+      </settings><mapping><input physicell_name="oxygen" intracellular_name="X"/></mapping>
+      </intracellular></phenotype></cell_definition>"""
+    child = """<cell_definition name="child" ID="1" parent_type="parent"><phenotype>
+      <intracellular type="maboss"><bnd_filename>B.bnd</bnd_filename><cfg_filename>B.cfg</cfg_filename>
+      </intracellular></phenotype></cell_definition>"""
+    if mode == 'full':
+        cfg = load_cells(parent + child)
+    else:
+        cfg = load_cells(parent)
+        if mode == 'patch':
+            cfg.cell_types.add_cell_type('child', parent_type='parent')
+        cfg.cell_types.cell_types['parent']['phenotype']['intracellular']['settings']['parameters'] = {'k': 2}
+        if mode == 'patch':
+            cfg.cell_types.cell_types['child']['phenotype']['intracellular']['settings']['parameters'] = {'k': 2}
+        cfg.load_xml_string('<PhysiCell_settings><cell_definitions>' + child + '</cell_definitions></PhysiCell_settings>', merge=True)
+    model = cfg.cell_types.cell_types['child']['phenotype']['intracellular']
+    assert model['bnd_filename'] == 'B.bnd'
+    assert model['cfg_filename'] == 'B.cfg'
+    if mode == 'patch':
+        assert model['settings']['intracellular_dt'] == 3
+        assert model['settings']['mutations']
+        assert model['initial_values']
+        assert model['mapping']['inputs']
+        assert model['settings']['parameters'] == {'k': 2}
+    else:
+        assert model['settings'].get('intracellular_dt', 12) == 12
+        assert model['settings'] == {}
+        assert not model.get('initial_values')
+        assert model['mapping'] == {'inputs': [], 'outputs': []}
+
+
+@pytest.mark.parametrize('missing', ['bnd_filename', 'cfg_filename'])
+def test_maboss_complete_missing_asset_is_diagnosed(missing):
+    files = {'bnd_filename': 'B.bnd', 'cfg_filename': 'B.cfg'}
+    files.pop(missing)
+    body = ''.join('<%s>%s</%s>' % (key, value, key) for key, value in files.items())
+    cfg = load_cells('<cell_definition name="default" ID="0"><phenotype><intracellular type="maboss">' + body + '</intracellular></phenotype></cell_definition>')
+    assert any('default' in issue and missing in issue for issue in cfg.validate())
+
+
+@pytest.mark.parametrize('value,expected', [(True, 1), (False, 0), ('true', 1), ('false', 0), (' TRUE ', 1), (0.25, 0.25), ('0.25', 0.25)])
+def test_maboss_numeric_node_values_survive_native_read_and_reload(value, expected):
+    cfg = load_cells('<cell_definition name="default" ID="0"/>')
+    cfg.physiboss.add_intracellular_model('default', bnd_filename='a.bnd', cfg_filename='a.cfg')
+    cfg.physiboss.add_intracellular_mutation('default', 'X', value)
+    cfg.physiboss.add_intracellular_initial_value('default', 'Y', value)
+    for _ in range(2):
+        before = copy.deepcopy(cfg.cell_types.cell_types)
+        xml = cfg.generate_xml()
+        root = ET.fromstring(xml)
+        assert float(root.findtext('.//mutation')) == expected
+        assert float(root.findtext('.//initial_value')) == expected
+        assert cfg.cell_types.cell_types == before
+        cfg = PhysiCellConfig.from_xml_string(xml)
+
+
+@pytest.mark.parametrize('child', [False, True])
+@pytest.mark.parametrize('durations', [False, True])
+@pytest.mark.parametrize('value', [0.005, 0])
+def test_cycle_partial_collections_keep_unedited_entries(child, durations, value):
+    if durations:
+        original = '<phase_durations><duration index="0" fixed_duration="false">10</duration><duration index="1" fixed_duration="true">20</duration></phase_durations>'
+        patch = '<phase_durations><duration index="0">%s</duration></phase_durations>' % value
+    else:
+        original = '<phase_transition_rates><rate start_index="0" end_index="1">0.003</rate><rate start_index="1" end_index="0" fixed_duration="true">0.001</rate></phase_transition_rates>'
+        patch = '<phase_transition_rates><rate start_index="0" end_index="1">%s</rate></phase_transition_rates>' % value
+    cfg = load_cells('<cell_definition name="default" ID="0"/><cell_definition name="parent" ID="1"><phenotype><cycle code="1">' + original + '</cycle></phenotype></cell_definition>')
+    name = 'child' if child else 'parent'
+    parent = ' parent_type="parent"' if child else ''
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="%s"%s><phenotype><cycle code="1">%s</cycle></phenotype></cell_definition></cell_definitions></PhysiCell_settings>' % (name, parent, patch), merge=True)
+    for _ in range(2):
+        root = ET.fromstring(cfg.generate_xml())
+        cycle = root.find(".//cell_definition[@name='%s']/phenotype/cycle" % name)
+        if durations:
+            entries = cycle.findall('phase_durations/duration')
+            assert [float(e.text) for e in entries] == [value, 20]
+        else:
+            entries = cycle.findall('phase_transition_rates/rate')
+            assert [(e.get('start_index'), e.get('end_index'), float(e.text)) for e in entries] == [('0', '1', value), ('1', '0', 0.001)]
+        assert entries[1].get('fixed_duration') == 'true'
+        cfg = PhysiCellConfig.from_xml_string(cfg.generate_xml())
+
+
+def test_cycle_model_and_representation_changes_discard_incompatible_entries():
+    cfg = load_cells('<cell_definition name="default" ID="0"><phenotype><cycle code="1"><phase_transition_rates><rate start_index="0" end_index="1">0.003</rate><rate start_index="1" end_index="0">0.001</rate></phase_transition_rates></cycle></phenotype></cell_definition>')
+    def patch(body):
+        cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="default"><phenotype>' + body + '</phenotype></cell_definition></cell_definitions></PhysiCell_settings>', merge=True)
+        return ET.fromstring(cfg.generate_xml()).find('.//cycle')
+    node = patch('<cycle code="1"><phase_durations><duration index="0">20</duration></phase_durations></cycle>')
+    assert len(node.findall('phase_durations/duration')) == 1
+    assert node.find('phase_transition_rates') is None
+    node = patch('<cycle code="1"><phase_transition_rates><rate start_index="0" end_index="1">0</rate></phase_transition_rates></cycle>')
+    assert len(node.findall('phase_transition_rates/rate')) == 1
+    assert node.find('phase_durations') is None
+    node = patch('<cycle code="5"><phase_transition_rates><rate start_index="0" end_index="0">0.7</rate></phase_transition_rates></cycle>')
+    assert [(e.get('start_index'),e.get('end_index')) for e in node.findall('.//rate')] == [('0','0')]
+    fresh = load_cells('<cell_definition name="default" ID="0"><phenotype><cycle code="999" name="custom"><phase_transition_rates><rate start_index="2" end_index="3">0.9</rate></phase_transition_rates></cycle></phenotype></cell_definition>')
+    assert len(ET.fromstring(fresh.generate_xml()).findall('.//cycle/phase_transition_rates/rate')) == 1
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+@pytest.mark.parametrize('merge', [False, True])
+@pytest.mark.parametrize('default_id', ['', ' ID="5"'])
+def test_native_default_identity_reserved_before_allocation(reverse, merge, default_id):
+    parts = ['<cell_definition name="default"%s/>' % default_id, '<cell_definition name="B"/>']
+    if reverse:
+        parts.reverse()
+    xml = '<PhysiCell_settings><cell_definitions>' + ''.join(parts) + '</cell_definitions></PhysiCell_settings>'
+    cfg = PhysiCellConfig()
+    if merge:
+        cfg.cell_types.add_cell_type('default')
+        cfg.cell_types.cell_types['default']['ID'] = 5 if default_id else 0
+    cfg.load_xml_string(xml, merge=merge)
+    ids = {name: row['ID'] for name, row in cfg.cell_types.cell_types.items()}
+    assert ids['default'] == (5 if default_id else 0)
+    assert ids['B'] not in (0, ids['default'])
+    for _ in range(2):
+        cfg = PhysiCellConfig.from_xml_string(cfg.generate_xml())
+        assert {name: row['ID'] for name, row in cfg.cell_types.cell_types.items()} == ids
+
+
+def test_api_rejects_two_native_default_identities_atomically():
+    cfg = PhysiCellConfig()
+    cfg.cell_types.add_cell_type('A')
+    before = copy.deepcopy(cfg.cell_types.cell_types)
+    xml = cfg.generate_xml()
+    with pytest.raises(ValueError, match='default'):
+        cfg.cell_types.add_cell_type('default')
+    assert cfg.cell_types.cell_types == before
+    assert cfg.generate_xml() == xml
+
+
+def test_merge_rejects_explicit_zero_beside_named_default_atomically():
+    cfg = load_cells('<cell_definition name="default" ID="5"/><cell_definition name="A" ID="8"/>')
+    before = cfg.generate_xml()
+    with pytest.raises(XMLLoadingError, match='default'):
+        cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="B" ID="0"/></cell_definitions></PhysiCell_settings>', merge=True)
+    assert cfg.generate_xml() == before
+
+
+@pytest.mark.parametrize('mode', ['standalone', 'child', 'patch'])
+@pytest.mark.parametrize('fields,expected', [('<saturation_density>7</saturation_density>', 7), ('<saturation_density>7</saturation_density><secretion_target>0</secretion_target>', 0), ('<uptake_rate>0.2</uptake_rate>', 9)])
+def test_legacy_secretion_target_resolves_before_defaults(mode, fields, expected):
+    cfg = load_cells('<cell_definition name="default" ID="0"/><cell_definition name="parent" ID="1"><phenotype><secretion><substrate name="oxygen"><secretion_target>9</secretion_target></substrate></secretion></phenotype></cell_definition>')
+    name = 'child' if mode == 'child' else 'parent'
+    parent = ' parent_type="parent"' if mode == 'child' else ''
+    xml = '<PhysiCell_settings><microenvironment_setup><variable name="oxygen" ID="0"/></microenvironment_setup><cell_definitions><cell_definition name="%s"%s><phenotype><secretion><substrate name="oxygen">%s</substrate></secretion></phenotype></cell_definition></cell_definitions></PhysiCell_settings>' % (name, parent, fields)
+    if mode == 'standalone':
+        cfg = PhysiCellConfig.from_xml_string(xml)
+        if 'saturation_density' not in fields:
+            expected = 1
+    else:
+        cfg.load_xml_string(xml, merge=True)
+    for _ in range(2):
+        root = ET.fromstring(cfg.generate_xml())
+        assert float(root.findtext(".//cell_definition[@name='%s']/phenotype/secretion/substrate/secretion_target" % name)) == expected
+        cfg = PhysiCellConfig.from_xml_string(cfg.generate_xml())
+
+
+@pytest.mark.parametrize('field,alias', [
+    ('inputs', 'oxygen gradient'), ('inputs', 'internalized oxygen'),
+    ('inputs', 'grad(oxygen)'), ('inputs', 'gradient of oxygen'),
+    ('outputs', 'oxygen secretion saturation density'),
+    ('signal', 'oxygen gradient'), ('signal', 'internalized oxygen'),
+    ('signal', 'grad(oxygen)'), ('signal', 'gradient of oxygen'),
+    ('behavior', 'oxygen secretion saturation density'),
+])
+def test_substrate_removal_protects_exact_native_aliases(field, alias):
+    cfg = PhysiCellConfig()
+    cfg.substrates.add_substrate('oxygen')
+    cfg.substrates.add_substrate('oxygen2')
+    cfg.cell_types.add_cell_type('A')
+    cfg.physiboss.add_intracellular_model('A', bnd_filename='a.bnd', cfg_filename='a.cfg')
+    if field in ('inputs', 'outputs'):
+        method = cfg.physiboss.add_intracellular_input if field == 'inputs' else cfg.physiboss.add_intracellular_output
+        method('A', alias, 'X')
+    else:
+        cfg.cell_rules.add_rule('A', alias if field == 'signal' else 'oxygen2', 'increases', alias if field == 'behavior' else 'apoptosis')
+    before = (copy.deepcopy(cfg.substrates.substrates), copy.deepcopy(cfg.cell_types.cell_types), cfg.cell_rules.get_rules(), cfg.generate_xml())
+    with pytest.raises(ValueError, match='A.*' + field):
+        cfg.substrates.remove_substrate('oxygen')
+    assert before == (cfg.substrates.substrates, cfg.cell_types.cell_types, cfg.cell_rules.get_rules(), cfg.generate_xml())
+    if field in ('inputs', 'outputs'):
+        cfg.cell_types.cell_types['A']['phenotype']['intracellular']['mapping'][field][0]['physicell_name'] = alias.replace('oxygen', 'oxygen2')
+    else:
+        cfg.cell_rules.rules[0][field] = alias.replace('oxygen', 'oxygen2')
+    cfg.substrates.remove_substrate('oxygen')
+    assert 'oxygen' not in cfg.substrates.substrates
+    assert 'oxygen2' in cfg.substrates.substrates

@@ -7,10 +7,10 @@ class IntracellularModule:
     def __init__(self, config):
         self._config = config
 
-    def parse_model(self, phenotype, element):
+    def parse_model(self, phenotype, element, partial=False):
         backend = element.get('type', 'maboss')
         if backend == 'maboss':
-            self._config.cell_types._parse_maboss(phenotype, element)
+            self._config.cell_types._parse_maboss(phenotype, element, partial=partial)
         elif backend == 'roadrunner':
             phenotype['intracellular'] = self._config.roadrunner.parse_xml(
                 element, previous=phenotype.get('intracellular'))
@@ -23,7 +23,7 @@ class IntracellularModule:
         if backend == 'maboss':
             self._config.physiboss.add_intracellular_xml(parent, cell_name)
         elif backend == 'roadrunner':
-            self._config.roadrunner.add_model_xml(parent, model)
+            self._config.roadrunner.add_model_xml(parent, model, cell_name=cell_name)
         elif 'raw_xml' in model:
             parent.append(deepcopy(model['raw_xml']))
         else:

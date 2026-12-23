@@ -98,7 +98,7 @@ def test_cross_backend_inheritance_warns_for_emitted_default(default_backend, ex
         if backend == 'roadrunner':
             cfg.roadrunner.add_intracellular_model(name, 'model.xml')
         else:
-            cfg.physiboss.add_intracellular_model(name)
+            cfg.physiboss.add_intracellular_model(name, bnd_filename='model.bnd', cfg_filename='model.cfg')
     attach('base', default_backend)
     attach('child', 'maboss' if default_backend == 'roadrunner' else 'roadrunner')
     warnings = cfg.roadrunner.compatibility_warnings()
@@ -150,6 +150,7 @@ def test_replacement_requires_explicit_opt_in(existing, replacement):
         cfg.physiboss.add_intracellular_model('cell', bnd_filename='keep.bnd', cfg_filename='keep.cfg', replace=True)
         cfg.physiboss.add_intracellular_input('cell', 'oxygen', 'X')
         cfg.physiboss.add_intracellular_mutation('cell', 'X', True)
+        assert float(ET.fromstring(cfg.generate_xml()).findtext('.//mutation')) == 1
         cfg.physiboss.add_intracellular_initial_value('cell', 'X', 1)
         cfg.physiboss.set_intracellular_settings('cell', intracellular_dt=3)
     else:
@@ -167,3 +168,88 @@ def test_replacement_requires_explicit_opt_in(existing, replacement):
     assert cfg.generate_xml() == xml
     attach(True)
     assert cfg.intracellular.get_backends()['cell'] == replacement
+
+
+@pytest.mark.parametrize('with_speed', [False, True])
+def test_replaced_child_rejects_unexpressible_default_maps(tmp_path, capsys, with_speed):
+    cfg = PhysiCellConfig()
+    cfg.substrates.add_substrate('oxygen')
+    cfg.cell_types.add_cell_type('default')
+    cfg.roadrunner.add_intracellular_model('default', 'A.xml')
+    cfg.roadrunner.add_phenotype_mapping('default', 'mms', 'Speed')
+    cfg.cell_types.add_cell_type('child')
+    cfg.roadrunner.add_intracellular_model('child', 'B.xml', replace=True)
+    cfg.roadrunner.add_phenotype_mapping('child', 'mpt', 'Persistence')
+    before = copy.deepcopy(cfg.cell_types.cell_types)
+    for _ in range(2):
+        issues = cfg.validate()
+        assert any(all(part in issue for part in ('child', 'default', 'A.xml', 'B.xml', 'mms', 'Speed', 'model-free')) for issue in issues)
+        with pytest.raises(ValueError, match='mms'):
+            cfg.generate_xml()
+        assert cfg.cell_types.cell_types == before
+    from test_roadrunner import SBML
+    (tmp_path/'A.xml').write_text(SBML.replace('id="S"', 'id="Speed"'))
+    content = SBML.replace('id="S"', 'id="Persistence"')
+    if with_speed:
+        content = content.replace('</listOfSpecies>', '<species id="Speed" compartment="cell" boundaryCondition="false" constant="false" hasOnlySubstanceUnits="false"/></listOfSpecies>')
+    (tmp_path/'B.xml').write_text(content)
+    file_issues = cfg.roadrunner.validate(project_dir=tmp_path, check_files=True)
+    assert any('child' in issue and 'mms' in issue for issue in file_issues)
+    assert any('child' in issue and 'Speed' in issue and 'floating SBML species' in issue for issue in file_issues) == (not with_speed)
+    # The external XML expresses native inheritance. CLI must inspect effective maps.
+    path = tmp_path/'settings.xml'
+    path.write_text('<PhysiCell_settings version="1.14.2"><domain><x_min>-500</x_min><x_max>500</x_max><y_min>-500</y_min><y_max>500</y_max><dx>20</dx><dy>20</dy></domain><microenvironment_setup><variable name="oxygen" ID="0"/></microenvironment_setup><cell_definitions><cell_definition name="default" ID="0"><phenotype><intracellular type="roadrunner"><sbml_filename>A.xml</sbml_filename><map PC_phenotype="mms" sbml_species="Speed"/></intracellular></phenotype></cell_definition><cell_definition name="child" ID="1"><phenotype><intracellular type="roadrunner"><sbml_filename>B.xml</sbml_filename><map PC_phenotype="mpt" sbml_species="Persistence"/></intracellular></phenotype></cell_definition></cell_definitions></PhysiCell_settings>')
+    assert main([str(path), '--sbml-files', '--project-dir', str(tmp_path)]) == (0 if with_speed else 1)
+    if not with_speed:
+        assert 'Speed' in capsys.readouterr().err
+
+
+def test_roadrunner_deliberate_inheritance_overrides_and_independent_children():
+    cfg = PhysiCellConfig()
+    cfg.substrates.add_substrate('oxygen')
+    cfg.cell_types.add_cell_type('default')
+    cfg.roadrunner.add_intracellular_model('default', 'A.xml')
+    cfg.roadrunner.add_phenotype_mapping('default', 'mms', 'Speed')
+    cfg.cell_types.add_cell_type('child')
+    assert cfg.validate() == []
+    cfg.generate_xml()
+    cfg.roadrunner.add_intracellular_model('child', 'B.xml', replace=True)
+    cfg.roadrunner.add_phenotype_mapping('child', 'mms', 'OtherSpeed')
+    assert cfg.validate() == []
+    assert 'OtherSpeed' in cfg.generate_xml()
+    cfg.cell_types.cell_types['default']['phenotype'].pop('intracellular')
+    cfg.cell_types.add_cell_type('independent')
+    cfg.roadrunner.add_intracellular_model('independent', 'C.xml')
+    cfg.roadrunner.add_phenotype_mapping('independent', 'mpt', 'Persistence')
+    assert cfg.validate() == []
+    assert PhysiCellConfig.from_xml_string(cfg.generate_xml()).validate() == []
+
+
+@pytest.mark.parametrize('category,target', [('PC_substrate', 'oxygen'), ('PC_custom_data', 'energy'), ('PC_phenotype', 'mms')])
+@pytest.mark.parametrize('species', [None, '', 'New'])
+@pytest.mark.parametrize('partial', [False, True])
+def test_child_map_species_override_is_not_filled_from_parent(category, target, species, partial, tmp_path, capsys):
+    parent = '<cell_definition name="parent" ID="1"><phenotype><intracellular type="roadrunner"><sbml_filename>model.xml</sbml_filename><map %s="%s" sbml_species="Old" extension="keep"/><map PC_phenotype="mpt" sbml_species="Persistence"/></intracellular></phenotype><custom_data><energy>1</energy></custom_data></cell_definition>' % (category, target)
+    cfg = PhysiCellConfig.from_xml_string('<PhysiCell_settings><microenvironment_setup><variable name="oxygen" ID="0"/></microenvironment_setup><cell_definitions><cell_definition name="default" ID="0"/>' + parent + '</cell_definitions></PhysiCell_settings>')
+    name = 'parent' if partial else 'child'
+    attr = '' if partial else ' parent_type="parent"'
+    value = '' if species is None else ' sbml_species="%s"' % species
+    incoming = '<cell_definition name="%s"%s><phenotype><intracellular type="roadrunner"><map %s="%s"%s/></intracellular></phenotype></cell_definition>' % (name, attr, category, target, value)
+    if partial:
+        cfg.load_xml_string('<PhysiCell_settings><cell_definitions>' + incoming + '</cell_definitions></PhysiCell_settings>', merge=True)
+    else:
+        cfg = PhysiCellConfig.from_xml_string('<PhysiCell_settings><microenvironment_setup><variable name="oxygen" ID="0"/></microenvironment_setup><cell_definitions><cell_definition name="default" ID="0"/>' + parent + incoming + '</cell_definitions></PhysiCell_settings>')
+    model = cfg.cell_types.cell_types[name]['phenotype']['intracellular']
+    assert model['maps'][0].get('sbml_species') == species
+    assert model['maps'][0]['extension'] == 'keep'
+    assert model['maps'][1]['sbml_species'] == 'Persistence'
+    for _ in range(2):
+        issues = cfg.validate()
+        assert any(name in issue and category in issue and target in issue and 'species' in issue for issue in issues) == (species != 'New')
+        xml = cfg.generate_xml()
+        path = tmp_path/'settings.xml'
+        path.write_text(xml)
+        assert main([str(path)]) == (0 if species == 'New' else 1)
+        if species != 'New':
+            assert target in capsys.readouterr().err
+        cfg = PhysiCellConfig.from_xml_string(xml)

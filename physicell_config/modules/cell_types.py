@@ -36,9 +36,9 @@ class CellTypeModule(BaseModule):
             phenotype defaults and optional intracellular settings used to
             populate the new cell type.
         """
-        cell_id = self.cell_types.get(name, {}).get('ID')
-        if cell_id is None:
-            cell_id = max((data.get('ID', -1) for data in self.cell_types.values()), default=-1) + 1
+        identities = {key: row['ID'] for key, row in self.cell_types.items()}
+        identities.setdefault(name, None)
+        cell_id = self._allocate_ids(identities)[name]
         self.cell_types[name] = {
             'name': name,
             'ID': cell_id,
@@ -1251,6 +1251,32 @@ class CellTypeModule(BaseModule):
             else:
                 self._create_element(custom_data_elem, key, value)
     
+    @staticmethod
+    def _allocate_ids(identities):
+        """Resolve explicit identities and the native default alias atomically."""
+        identities = dict(identities)
+        explicit = [value for value in identities.values() if value is not None]
+        if any(value < 0 for value in explicit):
+            raise ValueError('Cell IDs must be non-negative')
+        if len(explicit) != len(set(explicit)):
+            raise ValueError('Cell IDs must be unique')
+        defaults = {name for name, value in identities.items() if name == 'default' or value == 0}
+        if len(defaults) > 1:
+            raise ValueError('Ambiguous native default cell: ' + ', '.join(sorted(defaults)))
+        reserved = set(explicit)
+        if 'default' in identities:
+            if identities['default'] is None:
+                identities['default'] = 0
+            reserved.add(0)
+        for name, value in identities.items():
+            if value is None:
+                value = 0
+                while value in reserved:
+                    value += 1
+                identities[name] = value
+                reserved.add(value)
+        return identities
+
     def load_from_xml(self, xml_element: Optional[ET.Element], merge: bool = False) -> None:
         """Load cell type definitions from XML element.
         
@@ -1260,24 +1286,20 @@ class CellTypeModule(BaseModule):
         if xml_element is None:
             return
             
-        if not merge:
-            self.cell_types = {}
         incoming = {}
         for element in xml_element.findall('cell_definition'):
             name = element.get('name')
             if not name or name in incoming:
                 raise ValueError('Cell definitions must have unique nonempty names')
             incoming[name] = element
-        order = list(self.cell_types) + [name for name in incoming if name not in self.cell_types]
-        reserved = {data['ID'] for name, data in self.cell_types.items() if name not in incoming or incoming[name].get('ID') is None}
-        reserved.update(int(element.get('ID')) for element in incoming.values() if element.get('ID') is not None)
-        default_candidates = {name for name, element in incoming.items()
-                              if name == 'default' or element.get('ID') == '0'}
-        default_candidates.update(name for name, data in self.cell_types.items()
-                                  if (name not in incoming or incoming[name].get('ID') is None) and (name == 'default' or data['ID'] == 0))
-        if len(default_candidates) > 1:
-            raise ValueError('Ambiguous native default cell: ' + ', '.join(sorted(default_candidates)))
-        default_name = next(iter(default_candidates), None)
+        identities = {name: row['ID'] for name, row in self.cell_types.items()} if merge else {}
+        for name, element in incoming.items():
+            identities[name] = int(element.get('ID')) if element.get('ID') is not None else identities.get(name)
+        identities = self._allocate_ids(identities)
+        order = list(identities)
+        default_name = next((name for name, value in identities.items() if name == 'default' or value == 0), None)
+        if not merge:
+            self.cell_types = {}
         resolving = set()
         resolved = set()
 
@@ -1322,22 +1344,11 @@ class CellTypeModule(BaseModule):
                 if phenotype_node is None or phenotype_node.find('intracellular') is None:
                     data['phenotype'].pop('intracellular', None)
             data.update(name=name, parent_type=parent_type or data.get('parent_type', 'default'))
-            if cell_def.get('ID') is not None:
-                cell_id = int(cell_def.get('ID'))
-            elif previous is not None:
-                cell_id = previous['ID']
-            else:
-                cell_id = 0
-                while cell_id in reserved:
-                    cell_id += 1
-            if cell_id < 0:
-                raise ValueError('Cell IDs must be non-negative')
-            data['ID'] = cell_id
-            reserved.add(cell_id)
+            data['ID'] = identities[name]
             # Parse phenotype
             phenotype_elem = cell_def.find('phenotype')
             if phenotype_elem is not None:
-                self._parse_phenotype(name, phenotype_elem, partial=previous is not None)
+                self._parse_phenotype(name, phenotype_elem, partial=previous is not None, inherited=bool(parent_type))
             
             # Parse custom data
             custom_data_elem = cell_def.find('custom_data')
@@ -1389,7 +1400,7 @@ class CellTypeModule(BaseModule):
         transformations = phenotype['cell_transformations']
         transformations['transformation_rates'] = dict.fromkeys(transformations.get('transformation_rates', {}), 0.0)
 
-    def _parse_phenotype(self, cell_name: str, phenotype_elem: ET.Element, partial: bool = False) -> None:
+    def _parse_phenotype(self, cell_name: str, phenotype_elem: ET.Element, partial: bool = False, inherited: bool = False) -> None:
         """Parse phenotype section for a cell type."""
         cell_data = self.cell_types[cell_name]
         phenotype = cell_data['phenotype']
@@ -1397,7 +1408,7 @@ class CellTypeModule(BaseModule):
         # Parse cycle
         cycle_elem = phenotype_elem.find('cycle')
         if cycle_elem is not None:
-            self._parse_cycle(phenotype['cycle'], cycle_elem)
+            self._parse_cycle(phenotype['cycle'], cycle_elem, overlay=partial or inherited)
         
         # Parse death 
         death_elem = phenotype_elem.find('death')
@@ -1442,12 +1453,12 @@ class CellTypeModule(BaseModule):
         # Parse intracellular (PhysiBOSS)
         intracellular_elem = phenotype_elem.find('intracellular')
         if intracellular_elem is not None:
-            self._parse_intracellular(phenotype, intracellular_elem)
+            self._parse_intracellular(phenotype, intracellular_elem, partial=partial)
         molecular = phenotype_elem.find('molecular')
         if molecular is not None:
             phenotype['molecular'] = deepcopy(molecular)
     
-    def _parse_cycle(self, cycle_data: Dict[str, Any], cycle_elem: ET.Element) -> None:
+    def _parse_cycle(self, cycle_data: Dict[str, Any], cycle_elem: ET.Element, overlay: bool = False) -> None:
         """Parse cycle model and parameters."""
         # XML stores model identity as attributes; older files may use <model>.
         model_name = cycle_elem.findtext('model')
@@ -1461,6 +1472,7 @@ class CellTypeModule(BaseModule):
         if model_name:
             model_name = model_name.strip()
             if model_name in models and cycle_data.get('model') != model_name:
+                overlay = False
                 cycle_data.clear()
                 cycle_data.update(config_loader.get_cycle_model(model_name))
             cycle_data['model'] = model_name
@@ -1475,35 +1487,38 @@ class CellTypeModule(BaseModule):
 
         rates_elem = cycle_elem.find('phase_transition_rates')
         if rates_elem is not None:
+            previous_rates = cycle_data.get('transition_rates', []) if overlay and 'phase_durations' not in cycle_data else []
+            rates = {(row['from'], row['to']): deepcopy(row) for row in previous_rates}
             cycle_data.pop('phase_durations', None)
             cycle_data.pop('phase_transition_rates', None)
-            cycle_data['transition_rates'] = []
             for rate in rates_elem.findall('rate'):
                 try:
-                    cycle_data['transition_rates'].append({
+                    rates[(int(rate.get('start_index', 0)), int(rate.get('end_index', 0)))] = {
                         'from': int(rate.get('start_index', 0)),
                         'to': int(rate.get('end_index', 0)),
                         'rate': float(rate.text.strip()) if rate.text and rate.text.strip() else 0.0,
                         'fixed_duration': rate.get('fixed_duration', 'false').lower() == 'true'
-                    })
+                    }
                 except (ValueError, AttributeError):
                     # Retain the loader's tolerance for malformed legacy rates.
                     pass
+            cycle_data['transition_rates'] = list(rates.values())
         else:
             durations_elem = cycle_elem.find('phase_durations')
             if durations_elem is not None:
                 cycle_data['transition_rates'] = []
                 cycle_data.pop('phase_transition_rates', None)
-                cycle_data['phase_durations'] = []
+                durations = {row['index']: deepcopy(row) for row in (cycle_data.get('phase_durations', []) if overlay else [])}
                 for duration in durations_elem.findall('duration'):
                     try:
-                        cycle_data['phase_durations'].append({
+                        durations[int(duration.get('index', 0))] = {
                             'index': int(duration.get('index', 0)),
                             'duration': float(duration.text),
                             'fixed_duration': duration.get('fixed_duration', 'false').lower() == 'true'
-                        })
+                        }
                     except (ValueError, TypeError):
                         pass
+                cycle_data['phase_durations'] = list(durations.values())
 
     def _parse_death(self, death_data: Dict[str, Any], death_elem: ET.Element) -> None:
         """Parse death model parameters."""
@@ -1674,6 +1689,14 @@ class CellTypeModule(BaseModule):
                             # Skip invalid numeric values
                             pass
                 
+                # Resolve the incoming legacy alias before inherited/default targets.
+                legacy_target = substrate_elem.find('saturation_density')
+                if substrate_elem.find('secretion_target') is None and legacy_target is not None:
+                    try:
+                        substrate_data['secretion_target'] = float(legacy_target.text)
+                    except (TypeError, ValueError):
+                        pass
+
                 if substrate_data:  # Only add if we have valid data
                     secretion_data[substrate_name] = substrate_data
 
@@ -1863,11 +1886,11 @@ class CellTypeModule(BaseModule):
         except ValueError:
             return text
     
-    def _parse_intracellular(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element) -> None:
+    def _parse_intracellular(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element, partial: bool = False) -> None:
         """Dispatch intracellular XML without coercing backend types."""
-        self._config.intracellular.parse_model(phenotype_data, intracellular_elem)
+        self._config.intracellular.parse_model(phenotype_data, intracellular_elem, partial=partial)
 
-    def _parse_maboss(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element) -> None:
+    def _parse_maboss(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element, partial: bool = False) -> None:
         """Parse the MaBoSS backend's own XML shape."""
         intracellular_data = {
             'type': intracellular_elem.get('type', 'maboss'),
@@ -1880,7 +1903,7 @@ class CellTypeModule(BaseModule):
             }
         }
         previous = phenotype_data.get('intracellular', {})
-        if previous.get('type') == 'maboss':
+        if partial and previous.get('type') == 'maboss':
             intracellular_data.update(deepcopy(previous))
             intracellular_data.setdefault('mapping', {})
             intracellular_data['mapping'].setdefault('inputs', [])

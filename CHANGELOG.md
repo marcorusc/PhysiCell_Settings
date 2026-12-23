@@ -15,6 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Identify PhysiBoSS layout mappings by both endpoints and bind native reuse to
   execution-time manifests. Deterministic acceptance uses the one-thread pair.
 - Run legacy-interpreter publication tests on Ubuntu 24.04.
+- Reject RoadRunner exports whose flattened default would silently add omitted
+  child mappings; validate effective mappings against the child's SBML asset.
+- Diagnose missing species on child map overrides without inheriting the
+  parent's species; preserve unrelated mappings and extension metadata.
+- Reset complete MaBoSS imports to native solver defaults while preserving
+  omitted fields in intentional patches; diagnose missing model filenames.
+- Export Boolean MaBoSS mutations and initial node values numerically.
+- Preserve untouched cycle links/durations, legacy secretion targets and native
+  default-cell identities during imports and partial edits.
+- Protect all native substrate signal and secretion-target aliases on removal,
+  with diagnostics identifying the referring cell and field.
 - Preserve explicit interaction rates targeting `default`, nested motility and
   mechanics options, PhysiBoSS initial values and inheritance, cell IDs and
   inherited phenotype values, external microenvironment files, and zero diffusion.
