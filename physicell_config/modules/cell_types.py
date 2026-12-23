@@ -36,8 +36,12 @@ class CellTypeModule(BaseModule):
             phenotype defaults and optional intracellular settings used to
             populate the new cell type.
         """
+        cell_id = self.cell_types.get(name, {}).get('ID')
+        if cell_id is None:
+            cell_id = max((data.get('ID', -1) for data in self.cell_types.values()), default=-1) + 1
         self.cell_types[name] = {
             'name': name,
+            'ID': cell_id,
             'parent_type': parent_type,
             'phenotype': config_loader.get_default_phenotype(template),
             'custom_data': config_loader.get_cell_type_template(template).get('custom_data', {}),
@@ -45,6 +49,11 @@ class CellTypeModule(BaseModule):
             'interactions': {},
             'initial_parameter_distributions': config_loader.get_initial_parameter_distributions_defaults()
         }
+
+        if parent_type != name and parent_type in self.cell_types and template == 'default':
+            inherited = deepcopy(self.cell_types[parent_type])
+            inherited.update(name=name, ID=cell_id, parent_type=parent_type)
+            self.cell_types[name] = inherited
         
         # Add intracellular if specified in template
         template_config = config_loader.get_cell_type_template(template)
@@ -751,7 +760,7 @@ class CellTypeModule(BaseModule):
         for name, cell_type in self.cell_types.items():
             cell_def_elem = self._create_element(cell_defs_elem, "cell_definition")
             cell_def_elem.set("name", name)
-            cell_def_elem.set("ID", str(list(self.cell_types.keys()).index(name)))
+            cell_def_elem.set("ID", str(cell_type['ID']))
             
             # Add phenotype
             phenotype_elem = self._create_element(cell_def_elem, "phenotype")
@@ -786,6 +795,8 @@ class CellTypeModule(BaseModule):
             # Intracellular (if present) - handled by PhysiBoSS module
             if 'intracellular' in cell_type['phenotype']:
                 self._config.physiboss.add_intracellular_xml(phenotype_elem, name)
+            if 'molecular' in cell_type['phenotype']:
+                phenotype_elem.append(deepcopy(cell_type['phenotype']['molecular']))
             
             # Custom data
             if cell_type['custom_data']:
@@ -1240,7 +1251,7 @@ class CellTypeModule(BaseModule):
             else:
                 self._create_element(custom_data_elem, key, value)
     
-    def load_from_xml(self, xml_element: Optional[ET.Element]) -> None:
+    def load_from_xml(self, xml_element: Optional[ET.Element], merge: bool = False) -> None:
         """Load cell type definitions from XML element.
         
         Args:
@@ -1249,25 +1260,54 @@ class CellTypeModule(BaseModule):
         if xml_element is None:
             return
             
-        # Clear existing cell types
-        self.cell_types = {}
-        
-        # Parse each cell definition
-        cell_definitions = xml_element.findall('cell_definition')
-        for cell_def in cell_definitions:
-            name = cell_def.get('name')
-            if not name:
-                continue
-                
-            cell_id = int(cell_def.get('ID', 0))
+        if not merge:
+            self.cell_types = {}
+        incoming = {}
+        for element in xml_element.findall('cell_definition'):
+            name = element.get('name')
+            if not name or name in incoming:
+                raise ValueError('Cell definitions must have unique nonempty names')
+            incoming[name] = element
+        order = list(self.cell_types) + [name for name in incoming if name not in self.cell_types]
+        reserved = {data['ID'] for name, data in self.cell_types.items() if name not in incoming}
+        reserved.update(int(element.get('ID')) for element in incoming.values() if element.get('ID') is not None)
+        resolving = set()
+        resolved = set()
+
+        def resolve(name):
+            if name in resolved:
+                return
+            if name in resolving:
+                raise ValueError(f"Cell inheritance cycle involving '{name}'")
+            resolving.add(name)
+            cell_def = incoming[name]
             parent_type = cell_def.get('parent_type')
-            
-            # Create cell type with basic structure
-            self._create_cell_type_structure(name, parent_type)
-            
-            # Update ID
-            self.cell_types[name]['ID'] = cell_id
-            
+            if parent_type:
+                if parent_type in incoming:
+                    resolve(parent_type)
+                elif parent_type not in self.cell_types:
+                    raise ValueError(f"Unknown parent cell type '{parent_type}' for '{name}'")
+            previous = self.cell_types.get(name) if merge else None
+            if previous is not None:
+                self.cell_types[name] = deepcopy(previous)
+            elif parent_type:
+                self.cell_types[name] = deepcopy(self.cell_types[parent_type])
+            else:
+                self._create_cell_type_structure(name, None)
+            data = self.cell_types[name]
+            data.update(name=name, parent_type=parent_type or data.get('parent_type', 'default'))
+            if cell_def.get('ID') is not None:
+                cell_id = int(cell_def.get('ID'))
+            elif previous is not None:
+                cell_id = previous['ID']
+            else:
+                cell_id = 0
+                while cell_id in reserved:
+                    cell_id += 1
+            if cell_id < 0:
+                raise ValueError('Cell IDs must be non-negative')
+            data['ID'] = cell_id
+            reserved.add(cell_id)
             # Parse phenotype
             phenotype_elem = cell_def.find('phenotype')
             if phenotype_elem is not None:
@@ -1285,6 +1325,15 @@ class CellTypeModule(BaseModule):
                     self.cell_types[name]['initial_parameter_distributions'],
                     distributions_elem,
                 )
+            resolving.remove(name)
+            resolved.add(name)
+
+        for name in incoming:
+            resolve(name)
+        self.cell_types = {name: self.cell_types[name] for name in order}
+        ids = [data['ID'] for data in self.cell_types.values()]
+        if len(ids) != len(set(ids)):
+            raise ValueError('Cell IDs must be unique')
     
     def _create_cell_type_structure(self, name: str, parent_type: Optional[str]) -> None:
         """Create the basic cell type data structure."""
@@ -1345,6 +1394,9 @@ class CellTypeModule(BaseModule):
         intracellular_elem = phenotype_elem.find('intracellular')
         if intracellular_elem is not None:
             self._parse_intracellular(phenotype, intracellular_elem)
+        molecular = phenotype_elem.find('molecular')
+        if molecular is not None:
+            phenotype['molecular'] = deepcopy(molecular)
     
     def _parse_cycle(self, cycle_data: Dict[str, Any], cycle_elem: ET.Element) -> None:
         """Parse cycle model and parameters."""
@@ -1359,7 +1411,7 @@ class CellTypeModule(BaseModule):
                                or (code is None and model['name'] == name)), None)
         if model_name:
             model_name = model_name.strip()
-            if model_name in models:
+            if model_name in models and cycle_data.get('model') != model_name:
                 cycle_data.clear()
                 cycle_data.update(config_loader.get_cycle_model(model_name))
             cycle_data['model'] = model_name

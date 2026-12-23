@@ -96,7 +96,27 @@ class AuditRegressions(unittest.TestCase):
         cfg.physiboss.add_intracellular_input("cell", "oxygen", "Oxygen")
         self.assertEqual(len(self.phenotype(cfg)["intracellular"]["mapping"]["inputs"]), 1)
 
+    def test_A05_preserve_cell_ids(self):
+        cfg = self.config()
+        root = ET.fromstring(cfg.generate_xml())
+        root.find(".//cell_definition").set("ID", "7")
+        loaded = PhysiCellConfig.from_xml_string(ET.tostring(root, encoding="unicode"))
+        self.assertEqual(ET.fromstring(loaded.generate_xml()).find(".//cell_definition").get("ID"), "7")
 
+    def test_A05_preserve_inherited_phenotype(self):
+        xml = """<PhysiCell_settings>
+          <cell_definitions>
+            <cell_definition name="default" ID="0">
+              <phenotype><volume><total>10000</total></volume></phenotype>
+            </cell_definition>
+            <cell_definition name="child" ID="7" parent_type="default"><phenotype /></cell_definition>
+          </cell_definitions>
+        </PhysiCell_settings>"""
+        loaded = PhysiCellConfig.from_xml_string(xml)
+        child = ET.fromstring(loaded.generate_xml()).find(".//cell_definition[@name='child']")
+        # Either preserve inheritance, or correctly materialize inherited values.
+        self.assertTrue(child.get("parent_type") == "default" or
+                        float(child.findtext("./phenotype/volume/total")) == 10000)
 
     def test_A06_preserve_external_microenvironment_files(self):
         cfg = self.config()
@@ -132,6 +152,12 @@ class AuditRegressions(unittest.TestCase):
                         cfg.load_xml_string("<broken")
                 self.assertEqual(cfg.generate_xml(), before)
 
+    def test_A09_merge_keeps_unmentioned_cell_types(self):
+        cfg = self.config()
+        cfg.load_xml_string("""<PhysiCell_settings><cell_definitions>
+          <cell_definition name="incoming" ID="7"><phenotype /></cell_definition>
+        </cell_definitions></PhysiCell_settings>""", merge=True)
+        self.assertEqual(set(cfg.cell_types.cell_types), {"cell", "incoming"})
 
     def test_A10_copy_preserves_in_memory_rules(self):
         cfg = self.config()

@@ -61,6 +61,7 @@ class PhysiCellConfig:
         self.options = OptionsModule(self)
         self.initial_conditions = InitialConditionsModule(self)
         self.save_options = SaveOptionsModule(self)
+        self.xml_attributes = {'version': 'devel-version'}
 
         # User parameters (automatically include PhysiCell standard parameters)
         self.user_parameters = {}
@@ -119,7 +120,7 @@ class PhysiCellConfig:
             merge: If True, merge with existing config. If False, replace.
         """
         candidate = self.copy() if merge else type(self)()
-        loader = XMLLoader(candidate)
+        loader = XMLLoader(candidate, merge=merge)
         loader.load_from_file(filename)
         self._adopt(candidate)
     
@@ -143,7 +144,7 @@ class PhysiCellConfig:
             merge: If True, merge with existing config. If False, replace.
         """
         candidate = self.copy() if merge else type(self)()
-        loader = XMLLoader(candidate)
+        loader = XMLLoader(candidate, merge=merge)
         loader.load_from_string(xml_content)
         self._adopt(candidate)
         
@@ -329,7 +330,7 @@ class PhysiCellConfig:
         
         # Create root element
         root = ET.Element("PhysiCell_settings")
-        root.set("version", "devel-version")
+        root.attrib.update(self.xml_attributes)
         
         # Add elements in the correct order
         for section in self.xml_order:
