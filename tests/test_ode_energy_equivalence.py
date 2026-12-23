@@ -148,3 +148,38 @@ def test_layout_cannot_restore_native_default_after_other_cells(name, identity, 
         result = ET.fromstring(cfg.generate_xml()).findall('./cell_definitions/cell_definition')
         assert [(node.get('name'), node.get('ID')) for node in result] == [(name, identity), ('B', '7')]
         assert float(result[1].findtext(".//attack_rate[@name='%s']" % name)) == 0.7
+
+
+@pytest.mark.parametrize('default_model', [False, True])
+@pytest.mark.parametrize('keep_override', [False, True])
+def test_layout_cannot_substitute_inherited_roadrunner_species(default_model, keep_override):
+    import copy
+    cfg = PhysiCellConfig()
+    cfg.substrates.add_substrate('oxygen')
+    cfg.cell_types.add_cell_type('default')
+    if default_model:
+        cfg.roadrunner.add_intracellular_model('default', 'A.xml')
+        cfg.roadrunner.add_phenotype_mapping('default', 'mms', 'Speed')
+    cfg.cell_types.add_cell_type('child')
+    cfg.roadrunner.add_intracellular_model('child', 'B.xml', replace=default_model)
+    cfg.roadrunner.add_phenotype_mapping('child', 'mms', 'OtherSpeed')
+    cfg.roadrunner.add_phenotype_mapping('child', 'mpt', 'Persistence')
+    template = ET.fromstring(cfg.generate_xml())
+    node = template.find(".//cell_definition[@name='child']/phenotype/intracellular")
+    node.remove(node.find("map[@PC_phenotype='mpt']"))
+    if not keep_override:
+        node.remove(node.find("map[@PC_phenotype='mms']"))
+    cfg.use_xml_layout(template)
+    before = copy.deepcopy(cfg.cell_types.cell_types)
+    for _ in range(2):
+        if default_model and not keep_override:
+            with pytest.raises(ValueError) as failure:
+                cfg.generate_xml()
+            assert all(word in str(failure.value) for word in ('child', 'default', 'mms', 'Speed', 'OtherSpeed', 'layout'))
+        else:
+            emitted = ET.fromstring(cfg.generate_xml())
+            maps = emitted.findall(".//cell_definition[@name='child']/phenotype/intracellular/map")
+            assert len(maps) == int(keep_override)
+            if keep_override:
+                assert maps[0].get('sbml_species') == 'OtherSpeed'
+        assert cfg.cell_types.cell_types == before

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Fixed
+- Require distinct directories and execution IDs for all five native runs;
+  handle oversized manifest times through the failure-report path.
+- Check native default ordering and RoadRunner mapping inheritance after final
+  XML layout selection, preventing unsafe order and species substitutions.
 - Compare native runtime asset inventories recursively in both directions and
   require referenced SBML assets before claiming verified reuse.
 - Reject malformed run-manifest schemas and atomically replace stale success

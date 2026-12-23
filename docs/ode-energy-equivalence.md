@@ -28,8 +28,11 @@ spellings, comments and formatting are ignored.
 `config.use_xml_layout(reference)` selects element/attribute names, identities
 and order. It does not supply text, unit values or Boolean flags. Missing
 configured data raises an error. `config.use_xml_layout(None)` restores the
-standard output. Use `config.set_element_attributes(xpath, attributes)` to set
-explicit attribute metadata.
+standard output. The final XML must still place the native default cell first,
+and a layout cannot remove a child RoadRunner override if that would substitute
+a different inherited species. Such layouts raise an actionable error. Other
+intentional filtering remains supported. Use
+`config.set_element_attributes(xpath, attributes)` to set explicit metadata.
 
 ## Check in Studio
 
@@ -70,7 +73,9 @@ an unchanged original repeat, and a one-thread original/generated pair.
 Original settings use ten OpenMP threads. The deterministic controls change
 only the thread count. Existing run directories are never overwritten.
 
-Each run must reach the final time, save all 49 scheduled time points and
+The five roles must have distinct resolved run directories and distinct execution
+IDs. Aliasing a directory or reusing an execution identity fails verification,
+even when the output bytes match. Each run must reach the final time, save all 49 scheduled time points and
 record seed 0. Every output artifact is compared, including MAT-v4 cell fields,
 extracellular concentrations, mesh values, XML metadata, graphs, SVG geometry
 and auxiliary text. Numerical comparison has zero tolerance. Missing artifacts,

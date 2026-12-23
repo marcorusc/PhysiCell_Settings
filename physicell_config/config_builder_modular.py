@@ -394,6 +394,8 @@ class PhysiCellConfig:
         if defaults and cells[0] is not defaults[0]:
             raise ValueError("Final XML must emit the native default cell '%s' first; adjust the XML layout" % defaults[0].get('name'))
 
+        self.roadrunner.check_emitted_maps(root)
+
         # Convert to pretty XML string
         rough_string = ET.tostring(root, 'unicode')
         reparsed = minidom.parseString(rough_string)
