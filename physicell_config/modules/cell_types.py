@@ -159,6 +159,11 @@ class CellTypeModule(BaseModule):
         if fixed_duration is not None and not isinstance(fixed_duration, bool):
             raise ValueError("fixed_duration must be a bool or None")
         
+        # Selecting rates clears obsolete representations on both update/append paths.
+        cycle = self.cell_types[cell_type]['phenotype']['cycle']
+        cycle.pop('phase_durations', None)
+        cycle.pop('phase_transition_rates', None)
+
         # Initialize transition_rates if not present
         if 'transition_rates' not in self.cell_types[cell_type]['phenotype']['cycle']:
             self.cell_types[cell_type]['phenotype']['cycle']['transition_rates'] = []

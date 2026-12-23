@@ -450,3 +450,40 @@ def test_unnumbered_default_exports_first_without_changing_assigned_ids():
     cells = ET.fromstring(cfg.generate_xml()).findall('./cell_definitions/cell_definition')
     assert [(cell.get('name'), cell.get('ID')) for cell in cells] == [('default', '0'), ('B', '1')]
     assert float(cells[1].findtext(".//attack_rate[@name='default']")) == 0.7
+
+
+@pytest.mark.parametrize('new_rate', [0.005, 0])
+@pytest.mark.parametrize('update_existing', [False, True])
+def test_api_rates_survive_xml_patch_after_durations(new_rate, update_existing):
+    cfg = load_cells('<cell_definition name="default" ID="0"><phenotype><cycle code="1"><phase_durations><duration index="0">10</duration><duration index="1">20</duration></phase_durations></cycle></phenotype></cell_definition>')
+    if update_existing:
+        # A hybrid state produced by previous releases must also be repaired.
+        cfg.cell_types.cell_types['default']['phenotype']['cycle']['transition_rates'] = [dict(**{'from': 0}, to=1, rate=0.002)]
+    cfg.cell_types.set_cycle_transition_rate('default', 0, 1, 0.003)
+    cfg.cell_types.set_cycle_transition_rate('default', 1, 0, 0.001, True)
+    cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="default"><phenotype><cycle code="1"><phase_transition_rates><rate start_index="0" end_index="1">%s</rate></phase_transition_rates></cycle></phenotype></cell_definition></cell_definitions></PhysiCell_settings>' % new_rate, merge=True)
+    for _ in range(2):
+        xml = cfg.generate_xml()
+        cycle = ET.fromstring(xml).find('.//cycle')
+        assert cycle.find('phase_durations') is None
+        rates = {(node.get('start_index'), node.get('end_index')): node for node in cycle.findall('./phase_transition_rates/rate')}
+        assert float(rates['0', '1'].text) == new_rate
+        assert float(rates['1', '0'].text) == 0.001
+        assert rates['1', '0'].get('fixed_duration') == 'true'
+        cfg = PhysiCellConfig.from_xml_string(xml)
+
+
+@pytest.mark.parametrize('rate,fixed', [(-1, None), (float('nan'), None), (0, 'bad')])
+def test_rejected_cycle_rate_preserves_durations_and_reverse_switch(rate, fixed):
+    cfg = load_cells('<cell_definition name="default" ID="0"/>')
+    cfg.cell_types.set_cycle_phase_durations('default', [dict(index=0, duration=20, fixed_duration=True)])
+    before = copy.deepcopy(cfg.cell_types.cell_types)
+    with pytest.raises(ValueError):
+        cfg.cell_types.set_cycle_transition_rate('default', 0, 0, rate, fixed)
+    assert cfg.cell_types.cell_types == before
+    cfg.cell_types.set_cycle_transition_rate('default', 0, 0, 0)
+    assert 'phase_durations' not in cfg.cell_types.cell_types['default']['phenotype']['cycle']
+    cfg.cell_types.set_cycle_phase_durations('default', [dict(index=0, duration=0, fixed_duration=False)])
+    cycle = ET.fromstring(cfg.generate_xml()).find('.//cycle')
+    assert cycle.find('phase_transition_rates') is None
+    assert float(cycle.findtext('phase_durations/duration')) == 0
