@@ -13,11 +13,9 @@ def test_acceptance_decision_table(single, parallel, repeat):
     assert verdict['multithreaded_variability_observed'] == (not repeat)
 
 
-@pytest.mark.parametrize('single,parallel,repeat', list(itertools.product([False, True], repeat=3)))
-def test_runner_exit_and_report_agree_with_verdict(tmp_path, monkeypatch, single, parallel, repeat):
-    import json
+@pytest.fixture
+def synthetic_runs(tmp_path, monkeypatch):
     import shutil
-    from pathlib import Path
     import xml.etree.ElementTree as ET
     from audit import verify_ode_energy as runner
     from audit.native_run_manifest import start_manifest, complete_manifest
@@ -29,7 +27,9 @@ def test_runner_exit_and_report_agree_with_verdict(tmp_path, monkeypatch, single
     (source / 'ode_energy').write_text('synthetic executable')
     (sdk / 'libroadrunner_c_api.so').write_text('synthetic library')
     shutil.copyfile(runner.example.REFERENCE, assets / 'PhysiCell_settings.xml')
-    (assets / 'model.xml').write_text('synthetic asset')
+    (assets / 'Toy_Metabolic_Model.xml').write_text('synthetic SBML asset')
+    (assets / 'nested').mkdir()
+    (assets / 'nested/PhysiCell_settings.xml').write_text('nested asset is not exempt')
     monkeypatch.setattr(runner, 'sdk_version', lambda path: '2.12.0')
     monkeypatch.setattr(runner, 'run_summary', lambda run: {'final_time_minutes': 1440.01})
     def execute(source, executable, sdk, run, xml, identity):
@@ -40,13 +40,21 @@ def test_runner_exit_and_report_agree_with_verdict(tmp_path, monkeypatch, single
         manifest = start_manifest(run, identity, int(ET.fromstring(xml).findtext('./parallel/omp_num_threads')))
         complete_manifest(run, manifest, runner.run_summary(run))
     monkeypatch.setattr(runner, 'prepare_and_run', execute)
+    monkeypatch.setattr(runner, 'compare_outputs', lambda left, right: {'equal': True})
+    report = tmp_path / 'report.json'
+    args = ['--physicell-source', str(source), '--executable', str(source / 'ode_energy'),
+            '--sdk-lib-dir', str(sdk), '--work-dir', str(work), '--report', str(report)]
+    return runner, args, assets, work, report
+
+
+@pytest.mark.parametrize('single,parallel,repeat', list(itertools.product([False, True], repeat=3)))
+def test_runner_exit_and_report_agree_with_verdict(synthetic_runs, monkeypatch, single, parallel, repeat):
+    import json
+    runner, args, assets, work, report = synthetic_runs
     def compare(left, right):
         equal = single if left.parent.name.endswith('single') else repeat if right.parent.name == 'reference-repeat' else parallel
         return {'equal': equal}
     monkeypatch.setattr(runner, 'compare_outputs', compare)
-    report = tmp_path / 'report.json'
-    args = ['--physicell-source', str(source), '--executable', str(source / 'ode_energy'),
-            '--sdk-lib-dir', str(sdk), '--work-dir', str(work), '--report', str(report)]
     assert runner.main(args) == (0 if single else 1)
     data = json.loads(report.read_text())
     assert data['passed'] is single
@@ -56,3 +64,38 @@ def test_runner_exit_and_report_agree_with_verdict(tmp_path, monkeypatch, single
     assert runner.main(args + ['--reuse-runs']) == 1
     data = json.loads(report.read_text())
     assert data['passed'] is False and 'manifest mismatch' in data['error']
+
+
+@pytest.mark.parametrize('side', ['source', 'run'])
+@pytest.mark.parametrize('change', ['delete', 'rename', 'extra', 'content', 'nested-delete', 'nested-extra', 'nested-content'])
+def test_reuse_compares_recursive_assets_both_directions(synthetic_runs, side, change):
+    import json
+    runner, args, assets, work, report = synthetic_runs
+    assert runner.main(args) == 0
+    directory = assets if side == 'source' else work/'runs/generated/config'
+    target = directory/('nested/PhysiCell_settings.xml' if change.startswith('nested') else 'Toy_Metabolic_Model.xml')
+    if change.endswith('delete'):
+        target.unlink()
+    elif change == 'rename':
+        target.rename(target.with_name('renamed.xml'))
+    elif change.endswith('extra'):
+        target = directory/('nested/extra.xml' if change.startswith('nested') else 'extra.xml')
+        target.write_text('extra asset')
+    else:
+        target.write_text('changed asset')
+    assert runner.main(args + ['--reuse-runs']) == 1
+    data = json.loads(report.read_text())
+    assert data['passed'] is False and data['provenance_verified'] is False
+    assert str(target.relative_to(directory)) in data['error']
+
+
+def test_reuse_requires_referenced_sbml_even_if_removed_from_both_inventories(synthetic_runs):
+    import json
+    runner, args, assets, work, report = synthetic_runs
+    assert runner.main(args) == 0
+    (assets/'Toy_Metabolic_Model.xml').unlink()
+    for run in (work/'runs').iterdir():
+        (run/'config/Toy_Metabolic_Model.xml').unlink()
+    assert runner.main(args + ['--reuse-runs']) == 1
+    data = json.loads(report.read_text())
+    assert not data['passed'] and 'Toy_Metabolic_Model.xml' in data['error']

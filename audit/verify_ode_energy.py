@@ -226,6 +226,24 @@ def argument_parser():
     return parser
 
 
+def asset_hashes(directory):
+    """Inventory every runtime asset recursively, including nested settings names."""
+    return {str(path.relative_to(directory)): digest(path)
+            for path in sorted(directory.rglob('*')) if path.is_file()}
+
+
+def check_run_assets(assets, run):
+    expected = asset_hashes(assets)
+    actual = asset_hashes(run / 'config')
+    # Only the generated top-level settings have a separate semantic comparison.
+    expected.pop('PhysiCell_settings.xml', None)
+    actual.pop('PhysiCell_settings.xml', None)
+    changed = sorted(name for name in expected.keys() | actual.keys()
+                     if expected.get(name) != actual.get(name))
+    if changed:
+        raise ValueError('Run asset inventory differs for ' + str(run) + ': ' + ', '.join(changed))
+
+
 def verify(args):
     source, executable = args.physicell_source.resolve(), args.executable.resolve()
     sdk_lib, work = args.sdk_lib_dir.resolve(), args.work_dir.resolve()
@@ -239,6 +257,10 @@ def verify(args):
     expected = ET.fromstring(original)
     if semantic(expected) != semantic(ET.parse(example.REFERENCE).getroot()):
         raise ValueError('Upstream sample differs from the pinned 1.14.2 fixture')
+    for node in expected.findall('.//intracellular/sbml_filename'):
+        filename = (node.text or '').strip()
+        if not filename or not (assets.parent / filename).is_file():
+            raise ValueError('Required upstream SBML asset is missing: ' + filename)
     config = example.create_ode_energy_config()
     generated = config.generate_xml()
     if semantic(ET.fromstring(generated)) != semantic(expected):
@@ -261,11 +283,7 @@ def verify(args):
             prepare_and_run(source, executable, sdk_lib, run, xml, identity)
         if semantic(ET.parse(run / 'config/PhysiCell_settings.xml').getroot()) != semantic(ET.fromstring(xml)):
             raise ValueError('Run settings changed: ' + name)
-        # All separate runtime assets must remain byte-identical to upstream.
-        for asset in assets.iterdir():
-            if asset.is_file() and asset.name != 'PhysiCell_settings.xml':
-                if digest(asset) != digest(run / 'config' / asset.name):
-                    raise ValueError('Run asset changed: ' + str(asset))
+        check_run_assets(assets, run)
         manifests[name] = validate_manifest(run, identity, int(ET.fromstring(xml).findtext('./parallel/omp_num_threads')))
         summaries[name] = run_summary(run)
         if manifests[name]['completion'] != summaries[name]:
@@ -295,7 +313,7 @@ def verify(args):
         native_libraries_sha256=identity['native_libraries_sha256'],
         settings_package_sources_sha256=identity['settings_package_sources_sha256'],
         run_manifests=manifests,
-        upstream_assets_sha256={p.name: digest(p) for p in sorted(assets.iterdir()) if p.is_file()},
+        upstream_assets_sha256=asset_hashes(assets),
         sample_sources_sha256={str(p.relative_to(source)): digest(p)
                                for p in sorted(assets.parent.rglob('*'))
                                if p.is_file() and p.suffix in ('.cpp', '.h')},
