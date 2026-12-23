@@ -392,7 +392,7 @@ class PhysiCellConfig:
         # Create directory if it doesn't exist
         os.makedirs(os.path.dirname(filename) if os.path.dirname(filename) else '.', exist_ok=True)
         
-        with open(filename, 'w') as f:
+        with open(filename, 'w', encoding='utf-8') as f:
             f.write(xml_content)
     
     # ===========================================

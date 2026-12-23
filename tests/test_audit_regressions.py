@@ -203,7 +203,15 @@ class AuditRegressions(unittest.TestCase):
         self.assertLessEqual(refs, set(cfg.substrates.get_substrates()))
 
 
+    def test_A14_readme_quickstart_executes(self):
+        blocks = re.findall(r"```python\n(.*?)```", (ROOT / "README.md").read_text(encoding="utf-8"), re.S)
+        # Its output stays in a temporary directory once the example is fixed.
+        with tempfile.TemporaryDirectory() as directory:
+            code = blocks[0].replace('"PhysiCell_settings.xml"', repr(str(Path(directory) / "settings.xml")))
+            exec(compile(code, "README quick start", "exec"), {})
 
+    def test_A14_console_entrypoint_target_exists(self):
+        self.assertIsNotNone(importlib.util.find_spec("physicell_config.test_config"))
 
 
 if __name__ == "__main__":

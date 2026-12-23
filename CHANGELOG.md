@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Preserve explicit interaction rates targeting `default`, nested motility and
+  mechanics options, PhysiBoSS initial values and inheritance, cell IDs and
+  inherited phenotype values, external microenvironment files, and zero diffusion.
+- Make imports transactional and XML export free of source-state mutations;
+  deep copies retain in-memory CSV rules. Merge named cells/substrates by name.
+- Keep substrate IDs unique and guard removal of referenced substrates.
+- Reject nonfinite numeric settings, return rule-name diagnostics, and validate
+  CSV rows before changing in-memory rules.
+- Repair the installed validation command, README examples, project links, and
+  MkDocs dependency configuration.
+- Preserve zero death transition rates, basement-membrane mechanics, legacy
+  interaction fields, molecular XML, and separate boundary concentration units
+  when reconstructing the upstream ODE energy example.
+- Keep effective legacy phagocytosis rates when standard export adds modern
+  interaction fields, with explicit modern values taking precedence.
+
+### Compatibility
+- Export materializes inherited phenotype values and keeps imported cell IDs.
+- Getter results for cells and rules are independent copies.
+
+
 All notable changes to the PhysiCell Configuration Builder will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),

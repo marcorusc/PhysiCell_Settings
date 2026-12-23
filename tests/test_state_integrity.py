@@ -145,6 +145,12 @@ def test_csv_import_validates_before_appending_any_rules(tmp_path):
     assert cfg.cell_rules.get_rules() == before
 
 
+def test_readme_python_blocks_execute_in_order(tmp_path, monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    blocks = re.findall(r'```python\n(.*?)```', (root / 'README.md').read_text(), re.S)
+    monkeypatch.chdir(tmp_path)
+    for block in blocks:
+        exec(compile(block, 'README example', 'exec'), {})
 
 
 def test_unresolved_interaction_targets_are_reported_and_not_erased():
