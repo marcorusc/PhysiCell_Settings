@@ -61,8 +61,12 @@ and working directories; the reusable runner executes sequentially. Wall times
 are not a performance benchmark.
 
 The [machine-readable report](ode-energy-result-2026-12-23.json) contains
-version information, executable/library/source/asset checksums, completion
+version information, checksums observed when the historical report was assembled, completion
 checks, intracellular ranges confirming model evolution, and each comparison.
+Those historical runs predate execution-time manifests: their binary/source
+provenance is unverified, and their recorded checksums cannot retrospectively
+attest which binaries produced the outputs. The file is preserved as historical
+evidence and is not a schema-v2 verified-reuse result.
 Raw outputs and simulation logs from this local run are retained under
 `/tmp/physicell-settings-ode-equivalence/runs/`. These temporary files are not
 included in the package. The manual CI workflow has not been run remotely.
@@ -129,15 +133,27 @@ python audit/verify_ode_energy.py \
 ```
 
 Runs execute sequentially. Existing run directories are never overwritten.
-Use `--reuse-runs` to validate and compare an already completed set of five
-runs. The JSON report records model/executable/library checksums, runtime
-versions, completion checks, and each comparison separately. Its release
-revision identifies the expected source archive; use the pinned unmodified
-source to reproduce that provenance.
+Use `--reuse-runs` only for runs with execution-time manifests. Schema-v2
+reports embed each run's schema-v1 `run-manifest.json`: UUID, absolute run
+directory, start/end UTC times, status, thread count, settings/asset inventory,
+source inventory, executable and SDK-library hashes, runtime versions,
+completion summary, and output inventory (file sizes and SHA-256). Manifests
+are written before execution and marked complete only after completion checks.
+Reuse validates all identities and inventories, including the current runner
+and package sources, before comparison. Changed inputs/outputs, copied run
+directories, failed/partial runs, and missing manifests are rejected. Legacy
+runs must be rerun in a fresh directory; no manifests are invented for them.
+
+`expected_release_commit` identifies the intended release. The separate
+`source_identity` inventories observed source content; archives have no
+verified Git revision (`release_revision_verified=false`). An observed Git
+HEAD, when present, is context, not proof of a clean tree or reproducible build.
+Execution provenance establishes the files observed by the runner and assumes
+they are not maliciously replaced while the process is running.
 
 The `Native ODE energy regression` GitHub Actions workflow provides the same
 five-run protocol through manual `workflow_dispatch`. It pins and checks the
-SDK download, builds the released example, and uploads settings, logs, and the
+SDK download, builds the released example, and uploads settings, logs, execution manifests, and the
 comparison report. Defining that workflow does not run it; remote execution
 must be triggered separately.
 

@@ -27,6 +27,8 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from audit.native_run_manifest import (MANIFEST, complete_manifest, execution_identity,
+                                       save_manifest, start_manifest, validate_manifest)
 spec = importlib.util.spec_from_file_location('ode_energy_example', ROOT / 'examples/generate_ode_energy.py')
 example = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(example)
@@ -179,7 +181,7 @@ def run_summary(run):
                 settings_sha256=digest(run / 'config/PhysiCell_settings.xml'))
 
 
-def prepare_and_run(source, executable, sdk_lib, run, xml):
+def prepare_and_run(source, executable, sdk_lib, run, xml, identity):
     if run.exists():
         raise FileExistsError('Use a fresh --work-dir or --reuse-runs: ' + str(run))
     run.mkdir(parents=True)
@@ -188,10 +190,21 @@ def prepare_and_run(source, executable, sdk_lib, run, xml):
     (run / 'output').mkdir()
     environment = os.environ.copy()
     environment['LD_LIBRARY_PATH'] = str(sdk_lib) + os.pathsep + environment.get('LD_LIBRARY_PATH', '')
+    threads = int(ET.fromstring(xml).findtext('./parallel/omp_num_threads'))
+    manifest = start_manifest(run, identity, threads)
     start = time.monotonic()
-    with (run / 'simulation.log').open('w') as log:
-        subprocess.run([str(executable), 'config/PhysiCell_settings.xml'], cwd=run,
-                       env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
+    try:
+        with (run / 'simulation.log').open('w') as log:
+            subprocess.run([str(executable), 'config/PhysiCell_settings.xml'], cwd=run,
+                           env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
+        if execution_identity(source, executable, sdk_lib, identity['versions'], ROOT) != identity:
+            raise ValueError('Execution inputs changed during simulation: ' + str(run))
+        complete_manifest(run, manifest, run_summary(run))
+    except Exception as exc:
+        manifest.update(status='failed', error=str(exc),
+                        finished_at_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+        save_manifest(run, manifest)
+        raise
     print('{} finished in {:.2f}s'.format(run.name, time.monotonic() - start), flush=True)
 
 
@@ -202,7 +215,7 @@ def deterministic_verdict(single_equal, parallel_equal, repeat_equal):
                 investigate_multithreaded_discrepancy=not parallel_equal and repeat_equal)
 
 
-def main(argv=None):
+def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--physicell-source', type=Path, required=True)
     parser.add_argument('--executable', type=Path, required=True)
@@ -210,7 +223,10 @@ def main(argv=None):
     parser.add_argument('--work-dir', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--reuse-runs', action='store_true', help='Validate and compare five existing runs')
-    args = parser.parse_args(argv)
+    return parser
+
+
+def verify(args):
     source, executable = args.physicell_source.resolve(), args.executable.resolve()
     sdk_lib, work = args.sdk_lib_dir.resolve(), args.work_dir.resolve()
     native_version = sdk_version(sdk_lib / 'libroadrunner_c_api.so')
@@ -234,11 +250,15 @@ def main(argv=None):
         tree.find('./parallel/omp_num_threads').text = '1'
         one_thread[name] = ET.tostring(tree, encoding='unicode')
     configurations.update(one_thread)
+    identity = execution_identity(source, executable, sdk_lib,
+                                  dict(physicell='1.14.2', native_sdk=native_version,
+                                       python=platform.python_version(), platform=platform.platform()), ROOT)
     summaries = {}
+    manifests = {}
     for name, xml in configurations.items():
         run = work / 'runs' / name
         if not args.reuse_runs:
-            prepare_and_run(source, executable, sdk_lib, run, xml)
+            prepare_and_run(source, executable, sdk_lib, run, xml, identity)
         if semantic(ET.parse(run / 'config/PhysiCell_settings.xml').getroot()) != semantic(ET.fromstring(xml)):
             raise ValueError('Run settings changed: ' + name)
         # All separate runtime assets must remain byte-identical to upstream.
@@ -246,7 +266,10 @@ def main(argv=None):
             if asset.is_file() and asset.name != 'PhysiCell_settings.xml':
                 if digest(asset) != digest(run / 'config' / asset.name):
                     raise ValueError('Run asset changed: ' + str(asset))
+        manifests[name] = validate_manifest(run, identity, int(ET.fromstring(xml).findtext('./parallel/omp_num_threads')))
         summaries[name] = run_summary(run)
+        if manifests[name]['completion'] != summaries[name]:
+            raise ValueError('Run completion summary changed: ' + name)
     comparisons = {}
     for name, left, right in (
             ('original_threads_reference_vs_generated', 'reference', 'generated'),
@@ -260,14 +283,18 @@ def main(argv=None):
         comparisons['original_threads_reference_vs_generated']['equal'],
         comparisons['original_threads_repeat_control']['equal'])
     passed = verdict['passed']
-    report = dict(schema_version=1, verdict=verdict, passed=passed,
+    report = dict(schema_version=2, provenance_verified=True, verdict=verdict, passed=passed,
         tested_at_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         reused_existing_runs=args.reuse_runs,
         example='sample_projects_intracellular/ode/ode_energy',
         physicell_version=(source / 'VERSION.txt').read_text().strip(),
-        release_commit=RELEASE_COMMIT, platform=platform.platform(),
-        native_sdk_version=native_version, executable_sha256=digest(executable),
-        native_library_sha256=digest(sdk_lib / 'libroadrunner_c_api.so'),
+        expected_release_commit=RELEASE_COMMIT, source_identity=identity['source_identity'],
+        platform=platform.platform(),
+        native_sdk_version=native_version, executable_sha256=identity['executable_sha256'],
+        native_library_sha256=identity['native_libraries_sha256']['libroadrunner_c_api.so'],
+        native_libraries_sha256=identity['native_libraries_sha256'],
+        settings_package_sources_sha256=identity['settings_package_sources_sha256'],
+        run_manifests=manifests,
         upstream_assets_sha256={p.name: digest(p) for p in sorted(assets.iterdir()) if p.is_file()},
         sample_sources_sha256={str(p.relative_to(source)): digest(p)
                                for p in sorted(assets.parent.rglob('*'))
@@ -282,6 +309,20 @@ def main(argv=None):
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(comparisons, indent=2))
     return 0 if passed else 1
+
+
+def main(argv=None):
+    args = argument_parser().parse_args(argv)
+    try:
+        return verify(args)
+    except (OSError, ValueError, KeyError, ET.ParseError, subprocess.CalledProcessError) as exc:
+        failure = dict(schema_version=2, passed=False, provenance_verified=False,
+                       error=str(exc), reused_existing_runs=args.reuse_runs,
+                       tested_at_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(failure, indent=2) + '\n', encoding='utf-8')
+        print('Native verification failed: ' + str(exc), file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

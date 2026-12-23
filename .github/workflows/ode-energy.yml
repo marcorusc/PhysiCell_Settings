@@ -50,6 +50,7 @@ jobs:
           path: |
             /tmp/ode-native/report.json
             /tmp/ode-native/build.log
+            /tmp/ode-native/validation/runs/*/run-manifest.json
             /tmp/ode-native/validation/runs/*/simulation.log
             /tmp/ode-native/validation/runs/*/config/PhysiCell_settings.xml
           if-no-files-found: warn
