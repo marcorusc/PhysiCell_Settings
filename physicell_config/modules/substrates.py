@@ -106,7 +106,10 @@ class SubstrateModule(BaseModule):
         """Remove a substrate, rejecting active model dependencies."""
         if name not in self.substrates:
             return
-        behaviors = {name + suffix for suffix in (' secretion', ' uptake', ' export', ' secretion target')}
+        signals = {name, 'intracellular ' + name, 'internalized ' + name,
+                   name + ' gradient', 'grad(' + name + ')', 'gradient of ' + name}
+        behaviors = {name + suffix for suffix in
+                     (' secretion', ' uptake', ' export', ' secretion target', ' secretion saturation density')}
         for cell_name, cell in self._config.cell_types.cell_types.items():
             phenotype = cell['phenotype']
             motility = phenotype['motility']
@@ -119,18 +122,21 @@ class SubstrateModule(BaseModule):
                 maps = [element.attrib for element in raw.findall('map')]
             inputs = intracellular.get('mapping', {}).get('inputs', [])
             outputs = intracellular.get('mapping', {}).get('outputs', [])
-            if ((basic.get('enabled') and basic.get('substrate') == name)
-                    or (advanced.get('enabled') and name in advanced.get('chemotactic_sensitivities', {}))
-                    or any(item.get('PC_substrate') == name or item.get('PC_phenotype') in
-                           {prefix + name for prefix in ('ssr_', 'ssd_', 'ser_', 'sur_')}
-                           for item in maps)
-                    or any(item.get('physicell_name') in behaviors for item in outputs)
-                    or any(item.get('physicell_name') in (name, 'intracellular ' + name) for item in inputs)):
-                raise ValueError(f"Substrate '{name}' is referenced by cell '{cell_name}'")
-        behaviors = {name + suffix for suffix in (' secretion', ' uptake', ' export', ' secretion target')}
+            dependencies = [
+                ('motility.chemotaxis.substrate', basic.get('enabled') and basic.get('substrate') == name),
+                ('motility.advanced_chemotaxis', advanced.get('enabled') and name in advanced.get('chemotactic_sensitivities', {})),
+                ('intracellular.maps', any(item.get('PC_substrate') == name or item.get('PC_phenotype') in {prefix + name for prefix in ('ssr_', 'ssd_', 'ser_', 'sur_')} for item in maps)),
+                ('intracellular.mapping.outputs', any(item.get('physicell_name') in behaviors for item in outputs)),
+                ('intracellular.mapping.inputs', any(item.get('physicell_name') in signals for item in inputs)),
+            ]
+            for field, referenced in dependencies:
+                if referenced:
+                    raise ValueError(f"Substrate '{name}' is referenced by cell '{cell_name}' field {field}")
+
         for rule in self._config.cell_rules.rules:
-            if rule['signal'] in (name, 'intracellular ' + name, name + ' gradient') or rule['behavior'] in behaviors:
-                raise ValueError(f"Substrate '{name}' is referenced by a cell rule")
+            for field, aliases in (('signal', signals), ('behavior', behaviors)):
+                if rule[field] in aliases:
+                    raise ValueError(f"Substrate '{name}' is referenced by cell '{rule['cell_type']}' rule field {field}")
         del self.substrates[name]
         for cell in self._config.cell_types.cell_types.values():
             phenotype = cell['phenotype']

@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Fixed
+- Reset complete MaBoSS imports to native solver defaults while preserving
+  omitted fields in intentional patches; diagnose missing model filenames.
+- Export Boolean MaBoSS mutations and initial node values numerically.
+- Preserve untouched cycle links/durations, legacy secretion targets and native
+  default-cell identities during imports and partial edits.
+- Protect all native substrate signal and secretion-target aliases on removal,
+  with diagnostics identifying the referring cell and field.
 - Preserve explicit interaction rates targeting `default`, nested motility and
   mechanics options, PhysiBoSS initial values and inheritance, cell IDs and
   inherited phenotype values, external microenvironment files, and zero diffusion.

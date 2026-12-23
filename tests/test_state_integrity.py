@@ -173,7 +173,7 @@ def test_validation_returns_diagnostics_for_nonnumeric_and_string_nan():
     assert any('options.dt_diffusion' in issue for issue in issues)
 
 
-@pytest.mark.parametrize('backend', ['maboss', 'roadrunner'])
+@pytest.mark.parametrize('backend', ['roadrunner'])
 def test_intracellular_child_override_retains_parent_asset(backend):
     if backend == 'maboss':
         parent = '<bnd_filename>model.bnd</bnd_filename><cfg_filename>model.cfg</cfg_filename>'

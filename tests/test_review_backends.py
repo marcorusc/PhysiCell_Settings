@@ -98,7 +98,7 @@ def test_cross_backend_inheritance_warns_for_emitted_default(default_backend, ex
         if backend == 'roadrunner':
             cfg.roadrunner.add_intracellular_model(name, 'model.xml')
         else:
-            cfg.physiboss.add_intracellular_model(name)
+            cfg.physiboss.add_intracellular_model(name, bnd_filename='model.bnd', cfg_filename='model.cfg')
     attach('base', default_backend)
     attach('child', 'maboss' if default_backend == 'roadrunner' else 'roadrunner')
     warnings = cfg.roadrunner.compatibility_warnings()
@@ -150,6 +150,7 @@ def test_replacement_requires_explicit_opt_in(existing, replacement):
         cfg.physiboss.add_intracellular_model('cell', bnd_filename='keep.bnd', cfg_filename='keep.cfg', replace=True)
         cfg.physiboss.add_intracellular_input('cell', 'oxygen', 'X')
         cfg.physiboss.add_intracellular_mutation('cell', 'X', True)
+        assert float(ET.fromstring(cfg.generate_xml()).findtext('.//mutation')) == 1
         cfg.physiboss.add_intracellular_initial_value('cell', 'X', 1)
         cfg.physiboss.set_intracellular_settings('cell', intracellular_dt=3)
     else:
