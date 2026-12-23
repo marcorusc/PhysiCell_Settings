@@ -382,6 +382,7 @@ class CellRulesModule(BaseModule):
             Path to the CSV file.
         """
         try:
+            pending = []
             with open(filename, 'r', newline='') as csvfile:
                 reader = csv.reader(csvfile)
                 for row in reader:
@@ -401,7 +402,9 @@ class CellRulesModule(BaseModule):
                         'hill_power': float(row[6]),
                         'apply_to_dead': int(row[7])
                     }
-                    self.rules.append(rule)
+                    self._validate_rule(**rule, emit_warnings=False)
+                    pending.append(rule)
+            self.rules.extend(pending)
         except FileNotFoundError:
             raise FileNotFoundError(f"Rules file '{filename}' not found")
         except ValueError:

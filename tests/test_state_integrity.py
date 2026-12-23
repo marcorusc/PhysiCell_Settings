@@ -133,6 +133,16 @@ def test_real_substrate_named_substrate_retains_secretion_and_sensitivity():
     assert float(root.findtext(".//chemotactic_sensitivity[@substrate='substrate']")) == 0.7
 
 
+def test_csv_import_validates_before_appending_any_rules(tmp_path):
+    cfg = config()
+    cfg.cell_rules.add_rule('default', 'oxygen', 'increases', 'apoptosis')
+    before = cfg.cell_rules.get_rules()
+    path = tmp_path / 'rules.csv'
+    path.write_text('default,oxygen,increases,apoptosis,0.1,0.5,4,0\n'
+                    'default,oxygen,invalid,apoptosis,0.1,0.5,4,0\n')
+    with pytest.raises(ValueError, match='direction'):
+        cfg.cell_rules.load_rules_from_csv(path)
+    assert cfg.cell_rules.get_rules() == before
 
 
 
