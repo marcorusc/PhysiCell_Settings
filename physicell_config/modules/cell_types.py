@@ -1689,6 +1689,14 @@ class CellTypeModule(BaseModule):
                             # Skip invalid numeric values
                             pass
                 
+                # Resolve the incoming legacy alias before inherited/default targets.
+                legacy_target = substrate_elem.find('saturation_density')
+                if substrate_elem.find('secretion_target') is None and legacy_target is not None:
+                    try:
+                        substrate_data['secretion_target'] = float(legacy_target.text)
+                    except (TypeError, ValueError):
+                        pass
+
                 if substrate_data:  # Only add if we have valid data
                     secretion_data[substrate_name] = substrate_data
 

@@ -362,3 +362,22 @@ def test_merge_rejects_explicit_zero_beside_named_default_atomically():
     with pytest.raises(XMLLoadingError, match='default'):
         cfg.load_xml_string('<PhysiCell_settings><cell_definitions><cell_definition name="B" ID="0"/></cell_definitions></PhysiCell_settings>', merge=True)
     assert cfg.generate_xml() == before
+
+
+@pytest.mark.parametrize('mode', ['standalone', 'child', 'patch'])
+@pytest.mark.parametrize('fields,expected', [('<saturation_density>7</saturation_density>', 7), ('<saturation_density>7</saturation_density><secretion_target>0</secretion_target>', 0), ('<uptake_rate>0.2</uptake_rate>', 9)])
+def test_legacy_secretion_target_resolves_before_defaults(mode, fields, expected):
+    cfg = load_cells('<cell_definition name="default" ID="0"/><cell_definition name="parent" ID="1"><phenotype><secretion><substrate name="oxygen"><secretion_target>9</secretion_target></substrate></secretion></phenotype></cell_definition>')
+    name = 'child' if mode == 'child' else 'parent'
+    parent = ' parent_type="parent"' if mode == 'child' else ''
+    xml = '<PhysiCell_settings><microenvironment_setup><variable name="oxygen" ID="0"/></microenvironment_setup><cell_definitions><cell_definition name="%s"%s><phenotype><secretion><substrate name="oxygen">%s</substrate></secretion></phenotype></cell_definition></cell_definitions></PhysiCell_settings>' % (name, parent, fields)
+    if mode == 'standalone':
+        cfg = PhysiCellConfig.from_xml_string(xml)
+        if 'saturation_density' not in fields:
+            expected = 1
+    else:
+        cfg.load_xml_string(xml, merge=True)
+    for _ in range(2):
+        root = ET.fromstring(cfg.generate_xml())
+        assert float(root.findtext(".//cell_definition[@name='%s']/phenotype/secretion/substrate/secretion_target" % name)) == expected
+        cfg = PhysiCellConfig.from_xml_string(cfg.generate_xml())
