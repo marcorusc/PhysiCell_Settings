@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.7.0] - 2026-12-24
+
 ### Fixed
 - Require distinct directories and execution IDs for all five native runs;
   handle oversized manifest times through the failure-report path.
@@ -72,7 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - RoadRunner settings follow PhysiCell 1.14.2 / Studio 2.48.0. The complete
   upstream ODE energy example reproduces all 186 settings elements and matches
   every saved native state in a full one-thread simulation pair. Unchanged
-  ten-thread repeats vary. Studio GUI interoperability remains untested. The
+  ten-thread repeats vary. Studio save/reopen fidelity is not established. The
   pinned addon ignores the XML timestep and requires project-specific coupling.
 
 

@@ -1,8 +1,12 @@
 # PhysiCell Settings
 
 Construct and edit PhysiCell and PhysiBoSS settings from Python. The base
-installation uses only the standard library; optional SBML/LibRoadRunner
-features are under development for the next release.
+installation uses only the standard library. Version 0.7.0 adds RoadRunner
+configuration and optional SBML authoring and solver checks:
+
+```bash
+pip install 'physicell-settings[sbml]'
+```
 
 ```python
 from physicell_config import PhysiCellConfig
