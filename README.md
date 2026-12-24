@@ -1,12 +1,11 @@
 # PhysiCell Settings
 
 Python tools for constructing and editing PhysiCell and PhysiBoSS settings,
-with SBML/LibRoadRunner integration in development. The base package uses only
+with optional SBML/LibRoadRunner integration. The base package uses only
 Python's standard library and supports Python 3.8 and later.
 
 [Documentation](https://marcorusc.github.io/PhysiCell_Settings/) ·
-[PyPI](https://pypi.org/project/physicell-settings/) ·
-[Repository audit](docs/audit-2026-12-23.md)
+[PyPI](https://pypi.org/project/physicell-settings/)
 
 ## Installation
 
@@ -14,13 +13,17 @@ Python's standard library and supports Python 3.8 and later.
 pip install physicell-settings
 ```
 
-The latest published version is **0.6.3**. This checkout contains unreleased
-maintenance fixes; install the development version with:
+Version **0.7.0** includes RoadRunner configuration and optional SBML authoring:
 
 ```bash
-pip install -e .
+# Optional solver and Python SBML authoring:
+pip install 'physicell-settings[sbml]'
+# Or install from a source checkout:
+pip install -e '.[sbml]'
 ```
 
+The optional `libroadrunner` dependency has its own Python/platform support
+requirements. Core configuration generation does not require it.
 
 ## Quick start
 
@@ -49,7 +52,9 @@ config.save_xml("edited_settings.xml")
 Imports are transactional: failure leaves the existing configuration intact.
 `copy()` retains in-memory rules, and XML generation leaves the source model
 unchanged. Imported cell IDs stay stable; inherited phenotypes are materialized
-on export. `merge=True` overlays incoming named cell/substrate entries while
+on export. Complete imports follow PhysiCell's implicit-default resets and
+clear omitted intracellular blocks; explicit parent inheritance and
+`legacy_cell_defaults_copy` follow native semantics. `merge=True` overlays incoming named cell/substrate entries while
 preserving entries absent from the import.
 
 ## PhysiBoSS
@@ -68,6 +73,43 @@ config.physiboss.add_intracellular_initial_value("tumor", "p53", 1)
 config.physiboss.add_intracellular_input("tumor", "oxygen", "Oxygen")
 config.physiboss.add_intracellular_output("tumor", "apoptosis", "Apoptosis", value=0.01)
 ```
+
+## RoadRunner settings and SBML
+
+Attach an existing SBML asset without importing a solver:
+
+```python
+from physicell_config import PhysiCellConfig
+
+config = PhysiCellConfig()
+config.substrates.add_substrate("oxygen")
+config.cell_types.add_cell_type("tumor")
+config.cell_types.set_custom_data("tumor", "energy", 1.0)
+config.roadrunner.add_intracellular_model("tumor", "./config/metabolism.xml", intracellular_dt=0.01)
+config.roadrunner.add_substrate_mapping("tumor", "oxygen", "Oxygen")
+config.roadrunner.add_custom_data_mapping("tumor", "energy", "Energy")
+config.roadrunner.add_phenotype_mapping("tumor", "mms", "MigrationSpeed")
+config.save_xml("PhysiCell_settings.xml")
+
+# Explicit file/solver checks, resolving paths against the project directory:
+# issues = config.roadrunner.validate(project_dir=".", check_files=True)
+# issues = config.roadrunner.validate(project_dir=".", check_solver=True)
+warnings = config.roadrunner.compatibility_warnings()
+```
+
+Each cell type has one intracellular backend. Different cell types may use
+MaBoSS and RoadRunner in the same settings file. Replacing an existing backend
+requires `replace=True`, including MaBoSS-to-MaBoSS replacement. For mixed
+backends, use a model-free default cell: native cross-backend inheritance is
+unsafe in the pinned reader and generates compatibility warnings.
+
+The XML format targets **PhysiCell 1.14.2 / Studio 2.48.0**. In the inspected
+PhysiCell addon, the XML intracellular timestep is ignored and integration uses
+0.01; substrate/custom-data coupling requires project-specific C++ code.
+Configuration support does not certify native simulation compatibility.
+
+See [SBML usage and runtime limitations](docs/SBML.md) and the runnable
+[Python authoring example](examples/generate_sbml.py).
 
 ## Cell rules and initial conditions
 
@@ -96,12 +138,18 @@ stock PhysiCell does not read those geometry elements without custom code.
 ```bash
 physicell-config-test
 physicell-config-test PhysiCell_settings.xml
+physicell-config-test PhysiCell_settings.xml --sbml-files --project-dir .
 python -m pytest -q tests
 ```
 
-`validate()` returns configuration errors and rule-name warnings.
+`validate()` returns configuration errors and rule-name warnings. SBML file
+inspection is explicit. Standard-library SBML checks inspect structure and
+species references; full solver loading requires the optional extra.
 
+The [upstream ODE energy regression](docs/ode-energy-equivalence.md) reconstructs
+the complete released example through Python and provides an opt-in native
+runner and manual CI workflow to compare its full simulation trajectory.
 
 See [contribution guidance](CONTRIBUTING.md) and the [API reference](docs/api_reference.md).
-Published distribution and runtime metadata currently identify the license as
-GPLv3; see [LICENSE](LICENSE).
+Published distribution and runtime metadata identify the license as GPLv3;
+see [LICENSE](LICENSE).

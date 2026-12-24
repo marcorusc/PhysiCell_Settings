@@ -276,7 +276,8 @@ This project uses automated GitHub Actions workflows for testing and deployment 
 
 ### Creating a New Release
 
-1. **Update version number** in `setup.py`:
+1. **Update version numbers** in `setup.py` and `physicell_config/__init__.py`.
+   Keep the setup version, `__version__`, and `VERSION` tuple consistent:
    ```python
    version="X.Y.Z",
 ```
@@ -285,16 +286,20 @@ This project uses automated GitHub Actions workflows for testing and deployment 
 3. **Commit and push changes**:
 
    ```bash
-   git add setup.py CHANGELOG.md
+   git add setup.py physicell_config/__init__.py CHANGELOG.md
    git commit -m "chore: bump version to X.Y.Z"
    git push
    ```
-4. **Create and push a version tag**:
+4. **Merge release changes into `master` and wait for CI to pass**, then create
+   and push a version tag at that tested commit:
 
    ```bash
    git tag -a vX.Y.Z -m "Release version X.Y.Z"
    git push origin vX.Y.Z
    ```
+
+   The tag push triggers PyPI publication. Create the GitHub Release against
+   this existing tag to add release notes.
 
 ### Automated Deployment Workflow
 

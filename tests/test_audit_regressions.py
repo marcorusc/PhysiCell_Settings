@@ -202,6 +202,23 @@ class AuditRegressions(unittest.TestCase):
         refs = {elem.get("name") for elem in root.findall(".//secretion/substrate")}
         self.assertLessEqual(refs, set(cfg.substrates.get_substrates()))
 
+    def test_A13_roadrunner_import_preserves_backend_xml(self):
+        cfg = self.config()
+        root = ET.fromstring(cfg.generate_xml())
+        intracellular = ET.SubElement(root.find(".//phenotype"), "intracellular", {"type": "roadrunner"})
+        ET.SubElement(intracellular, "sbml_filename").text = "./config/model.xml"
+        ET.SubElement(intracellular, "intracellular_dt").text = "0.01"
+        for key, name, species in (("PC_substrate", "oxygen", "Oxygen"),
+                                   ("PC_custom_data", "sample", "Energy"),
+                                   ("PC_phenotype", "mms", "Speed")):
+            ET.SubElement(intracellular, "map", {key: name, "sbml_species": species})
+        # Unknown-backend preservation is needed even before a construction API.
+        loaded = PhysiCellConfig.from_xml_string(ET.tostring(root, encoding="unicode"))
+        actual = ET.fromstring(loaded.generate_xml()).find(".//intracellular")
+        self.assertEqual(actual.findtext("sbml_filename"), "./config/model.xml")
+        self.assertEqual(actual.findtext("intracellular_dt"), "0.01")
+        self.assertEqual([elem.attrib for elem in actual.findall("map")],
+                         [elem.attrib for elem in intracellular.findall("map")])
 
     def test_A14_readme_quickstart_executes(self):
         blocks = re.findall(r"```python\n(.*?)```", (ROOT / "README.md").read_text(encoding="utf-8"), re.S)

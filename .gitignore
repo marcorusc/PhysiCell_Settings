@@ -75,9 +75,11 @@ ehthumbs.db
 Thumbs.db
 
 # Project specific
+demo_output/
 test_output/
 *.xml
 !examples/*.xml
+!tests/fixtures/*.xml
 reproduced_*.xml
 parsed_*.xml
 debug*.xml
