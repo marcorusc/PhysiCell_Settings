@@ -4,8 +4,9 @@ Python tools for constructing and editing PhysiCell and PhysiBoSS settings,
 with optional SBML/LibRoadRunner integration. The base package uses only
 Python's standard library and supports Python 3.8 and later.
 
-[Documentation](https://marcorusc.github.io/PhysiCell_Settings/) ·
-[PyPI](https://pypi.org/project/physicell-settings/)
+[![PyPI Downloads](https://static.pepy.tech/personalized-badge/physicell-settings?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/physicell-settings)
+[![Documentation](https://img.shields.io/badge/docs-online-brightgreen.svg)](https://marcorusc.github.io/PhysiCell_Settings/)
+[![PyPI Version](https://img.shields.io/pypi/v/physicell-settings.svg)](https://pypi.org/project/physicell-settings/)
 
 ## Installation
 
