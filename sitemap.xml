@@ -13,11 +13,19 @@
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>
+         <loc>https://marcorusc.github.io/PhysiCell_Settings/SBML/</loc>
+         <lastmod>2026-12-24</lastmod>
+    </url>
+    <url>
          <loc>https://marcorusc.github.io/PhysiCell_Settings/api_reference/</loc>
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>
          <loc>https://marcorusc.github.io/PhysiCell_Settings/contributing/</loc>
+         <lastmod>2026-12-24</lastmod>
+    </url>
+    <url>
+         <loc>https://marcorusc.github.io/PhysiCell_Settings/ode-energy-equivalence/</loc>
          <lastmod>2026-12-24</lastmod>
     </url>
 </urlset>

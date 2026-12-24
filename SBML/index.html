@@ -1,0 +1,1040 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Python package for generating PhysiCell_settings.xml configuration files">
+      
+      
+      
+        <link rel="canonical" href="https://marcorusc.github.io/PhysiCell_Settings/SBML/">
+      
+      
+        <link rel="prev" href="../AdvancedFeatures/">
+      
+      
+        <link rel="next" href="../ode-energy-equivalence/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>SBML and RoadRunner - PhysiCell Settings</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="cyan">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sbml-and-libroadrunner" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="PhysiCell Settings" class="md-header__button md-logo" aria-label="PhysiCell Settings" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            PhysiCell Settings
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              SBML and RoadRunner
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="cyan"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="cyan"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/marcorusc/PhysiCell_Settings" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    marcorusc/PhysiCell_Settings
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api_reference/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API Reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../AdvancedFeatures/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Advanced Features
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  SBML and RoadRunner
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ode-energy-equivalence/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  ODE Example
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../API/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Handwritten API
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contributing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contributing
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="PhysiCell Settings" class="md-nav__button md-logo" aria-label="PhysiCell Settings" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    PhysiCell Settings
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/marcorusc/PhysiCell_Settings" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    marcorusc/PhysiCell_Settings
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../AdvancedFeatures/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Advanced Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SBML and RoadRunner
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SBML and RoadRunner
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#attach-an-existing-sbml-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Attach an existing SBML file
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mappings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mappings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#construct-sbml-through-roadrunner" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Construct SBML through RoadRunner
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runtime-compatibility-boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime compatibility boundaries
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Runtime compatibility boundaries">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#independent-roadrunner-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Independent RoadRunner models
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#saving-and-running-through-studio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Saving and running through Studio
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#parent-order-in-imported-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parent order in imported files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ode-energy-equivalence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ODE Example
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../API/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Handwritten API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="sbml-and-libroadrunner">SBML and LibRoadRunner<a class="headerlink" href="#sbml-and-libroadrunner" title="Permanent link">&para;</a></h1>
+<p>These interfaces are part of the unreleased development version. The base
+package can generate, load, and round-trip RoadRunner settings without a
+solver. Python SBML authoring and solver checks use an optional extra:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s1">'.[sbml]'</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>python<span class="w"> </span>examples/generate_sbml.py<span class="w"> </span>--output-dir<span class="w"> </span>/tmp/sbml-example
+</code></pre></div>
+<p>The example writes an SBML asset under <code>config/</code> and a PhysiCell settings file
+that refers to it. It uses a toy decay equation to demonstrate the API; it does
+not implement a complete physiological model or PhysiCell coupling hooks.</p>
+<h2 id="attach-an-existing-sbml-file">Attach an existing SBML file<a class="headerlink" href="#attach-an-existing-sbml-file" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">physicell_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">PhysiCellConfig</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">config</span> <span class="o">=</span> <span class="n">PhysiCellConfig</span><span class="p">()</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">config</span><span class="o">.</span><span class="n">substrates</span><span class="o">.</span><span class="n">add_substrate</span><span class="p">(</span><span class="s1">'oxygen'</span><span class="p">)</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_types</span><span class="o">.</span><span class="n">add_cell_type</span><span class="p">(</span><span class="s1">'tumor'</span><span class="p">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_types</span><span class="o">.</span><span class="n">set_custom_data</span><span class="p">(</span><span class="s1">'tumor'</span><span class="p">,</span> <span class="s1">'energy'</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">config</span><span class="o">.</span><span class="n">roadrunner</span><span class="o">.</span><span class="n">add_intracellular_model</span><span class="p">(</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="s1">'tumor'</span><span class="p">,</span> <span class="s1">'./config/metabolism.xml'</span><span class="p">,</span> <span class="n">intracellular_dt</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">config</span><span class="o">.</span><span class="n">roadrunner</span><span class="o">.</span><span class="n">add_substrate_mapping</span><span class="p">(</span><span class="s1">'tumor'</span><span class="p">,</span> <span class="s1">'oxygen'</span><span class="p">,</span> <span class="s1">'Oxygen'</span><span class="p">)</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">config</span><span class="o">.</span><span class="n">roadrunner</span><span class="o">.</span><span class="n">add_custom_data_mapping</span><span class="p">(</span><span class="s1">'tumor'</span><span class="p">,</span> <span class="s1">'energy'</span><span class="p">,</span> <span class="s1">'Energy'</span><span class="p">)</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="n">config</span><span class="o">.</span><span class="n">roadrunner</span><span class="o">.</span><span class="n">add_phenotype_mapping</span><span class="p">(</span><span class="s1">'tumor'</span><span class="p">,</span> <span class="s1">'mms'</span><span class="p">,</span> <span class="s1">'MigrationSpeed'</span><span class="p">)</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="n">config</span><span class="o">.</span><span class="n">save_xml</span><span class="p">(</span><span class="s1">'PhysiCell_settings.xml'</span><span class="p">)</span>
+</code></pre></div>
+<p>The SBML file remains a separate asset; <code>save_xml()</code> does not copy it. Relative
+paths are preserved in XML and resolved against the explicit project directory
+when file validation or authoring is requested. The process current directory
+is used if <code>project_dir</code> is omitted. Run PhysiCell from the project directory
+or arrange paths according to that runtime's requirements.</p>
+<p>Each cell type has one intracellular backend. Use <code>replace=True</code> to replace
+an existing model. Different cell types may use RoadRunner and MaBoSS in the
+same configuration. Existing <code>config.physiboss</code> methods retain their role for
+MaBoSS. Unrecognized backend XML is preserved without interpreting it.</p>
+<h2 id="mappings">Mappings<a class="headerlink" href="#mappings" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Helper</th>
+<th>XML target</th>
+<th>Target requirements</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>add_substrate_mapping(cell, substrate, species)</code></td>
+<td><code>PC_substrate</code></td>
+<td>Substrate declared in the microenvironment</td>
+</tr>
+<tr>
+<td><code>add_custom_data_mapping(cell, variable, species)</code></td>
+<td><code>PC_custom_data</code></td>
+<td>Custom-data variable declared for that cell type</td>
+</tr>
+<tr>
+<td><code>add_phenotype_mapping(cell, token, species)</code></td>
+<td><code>PC_phenotype</code></td>
+<td>A supported addon token</td>
+</tr>
+</tbody>
+</table>
+<p>The writer emits direct <code>&lt;map&gt;</code> children of <code>&lt;intracellular type="roadrunner"&gt;</code>.
+Each map has one PhysiCell target and a <code>sbml_species</code> identifier. Duplicate
+targets within the same mapping category are rejected. Different targets may
+refer to the same species. Imported invalid mappings remain intact and are
+reported by validation.</p>
+<p>Phenotype tokens supported by the inspected addon include <code>mms</code>, <code>mpt</code>, <code>mmb</code>
+(motility), <code>da</code>, <code>dn</code> (death), <code>vtsc</code>, <code>vtsn</code>, <code>vff</code> (volume), <code>ctr_i_j</code> (a link
+in the cell's cycle model), and <code>ssr_name</code>, <code>ssd_name</code>, <code>ser_name</code>, <code>sur_name</code>
+(secretion, saturation density, export, uptake for a declared substrate).
+Rule behavior labels such as <code>migration speed</code> are not RoadRunner tokens.</p>
+<p>The pinned addon's species getters/setters use floating-species
+<strong>concentrations</strong>. Global parameters, boundary species, reactions, and
+compartments are not supported mapping substitutes. Define units in the SBML
+and ensure concentrations, amounts, cell volumes, time scales, and physiological
+units match the coupling code. The package does not perform unit conversion
+or prove dimensional consistency.</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Configuration names, tokens, mapping identities, and timestep:</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">issues</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># Inspect referenced files and floating-species IDs with the standard library:</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">issues</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">roadrunner</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">project_dir</span><span class="o">=</span><span class="s1">'my_project'</span><span class="p">,</span> <span class="n">check_files</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="c1"># Also load the SBML with optional libRoadRunner:</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">issues</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">roadrunner</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">project_dir</span><span class="o">=</span><span class="s1">'my_project'</span><span class="p">,</span> <span class="n">check_solver</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<p><code>check_solver=True</code> also checks files. A missing native dependency raises
+<code>physicell_config.sbml.OptionalDependencyError</code>; a missing or invalid model
+returns file/model diagnostics. Structural checks are not full SBML schema or
+semantic validation. Optional solver loading is evidence that RoadRunner can
+load the file, not that PhysiCell will execute its coupling correctly.</p>
+<p>For an individual asset, <code>validate_sbml(path, species_ids=(), check_solver=False)</code>
+returns an <code>SBMLValidationResult</code> with <code>issues</code>, <code>floating_species</code>, <code>valid</code>,
+and <code>solver_checked</code>. The last flag is true only after successful native load.</p>
+<p>Runtime limitations are returned separately by
+<code>config.roadrunner.compatibility_warnings()</code> so a valid configuration is not
+mistaken for a configuration that has passed native interoperability tests.</p>
+<h2 id="construct-sbml-through-roadrunner">Construct SBML through RoadRunner<a class="headerlink" href="#construct-sbml-through-roadrunner" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">physicell_config.sbml</span><span class="w"> </span><span class="kn">import</span> <span class="n">new_sbml_model</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">model</span> <span class="o">=</span> <span class="n">new_sbml_model</span><span class="p">(</span><span class="s1">'toy_decay'</span><span class="p">)</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">model</span><span class="o">.</span><span class="n">addCompartment</span><span class="p">(</span><span class="s1">'cell'</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">model</span><span class="o">.</span><span class="n">addSpeciesConcentration</span><span class="p">(</span><span class="s1">'S'</span><span class="p">,</span> <span class="s1">'cell'</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">model</span><span class="o">.</span><span class="n">addParameter</span><span class="p">(</span><span class="s1">'k'</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">)</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">model</span><span class="o">.</span><span class="n">addReaction</span><span class="p">(</span><span class="s1">'decay'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'S'</span><span class="p">],</span> <span class="p">[],</span> <span class="s1">'k*S'</span><span class="p">)</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="n">config</span><span class="o">.</span><span class="n">roadrunner</span><span class="o">.</span><span class="n">attach_model</span><span class="p">(</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="s1">'tumor'</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="s1">'./config/toy_decay.xml'</span><span class="p">,</span> <span class="n">project_dir</span><span class="o">=</span><span class="s1">'my_project'</span><span class="p">,</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    <span class="n">replace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<p><code>new_sbml_model()</code> returns a native RoadRunner object. Use its existing editing
+API to add units, compartments, species, parameters, reactions, and events.
+<code>attach_model()</code> exports the separate asset and configures its reference;
+configuration checks happen before the asset is written. File replacement is
+atomic. Use <code>export_sbml(model, path)</code> to export an asset without attaching it.</p>
+<p>Initial model values are exported by default using RoadRunner's <code>getSBML()</code>.
+Pass <code>current_state=True</code> only when the simulated state should become exported
+initial conditions; that uses <code>getCurrentSBML()</code>. A preview simulation should
+not silently change future simulation initial conditions. See the
+<a href="https://sys-bio.github.io/roadrunner/docs-build/PythonAPIReference/cls_RoadRunner.html">RoadRunner API</a>.</p>
+<h2 id="runtime-compatibility-boundaries">Runtime compatibility boundaries<a class="headerlink" href="#runtime-compatibility-boundaries" title="Permanent link">&para;</a></h2>
+<p>The settings format follows the pinned <strong>PhysiCell 1.14.2</strong> and <strong>Studio 2.48.0</strong>
+sources:
+<a href="https://github.com/MathCancer/PhysiCell/blob/dbd3499250141b27600e91e501c54c46f68f2763/addons/libRoadrunner/src/librr_intracellular.cpp">PhysiCell reader</a>
+and <a href="https://github.com/PhysiCell-Tools/PhysiCell-Studio/tree/50ba014ef6ec3f39e6e12493a0abe255298b2b30/bin">Studio SBML editor</a>. The current checks do not
+constitute a Studio GUI integration test. See the
+<a href="../ode-energy-equivalence/">ODE energy example</a> for settings construction and
+native regression instructions. Full native example equivalence
+is covered separately by the next layer of this review stack.</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Compatibility target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/MathCancer/PhysiCell/releases/tag/1.14.2">PhysiCell</a></td>
+<td>1.14.2 (<code>dbd3499250141b27600e91e501c54c46f68f2763</code>)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/PhysiCell-Tools/PhysiCell-Studio/releases/tag/2.48.0">PhysiCell Studio</a></td>
+<td>2.48.0 (<code>50ba014ef6ec3f39e6e12493a0abe255298b2b30</code>)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/sys-bio/roadrunner/releases/tag/v2.12.0">libRoadRunner</a></td>
+<td>2.12.0</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Studio reads/writes a direct <code>&lt;intracellular_dt&gt;</code> element. The pinned addon
+  ignores that XML value and integrates over a hardcoded interval of 0.01.</li>
+<li>Substrate and custom-data transfers require project-specific C++ coupling,
+  as shown in PhysiCell's <code>ode_energy</code> example. XML maps alone do not establish
+  automatic bidirectional transfers.</li>
+<li>The pinned <code>sur_*</code> uptake branch uses a hardcoded substrate index. Verify or
+  fix that runtime before depending on uptake mappings.</li>
+<li>Installing Python's solver does not compile PhysiCell's C++ addon. Native
+  libraries and a matching PhysiCell build are required separately.</li>
+<li>The dependency-free base supports Python 3.8+. Optional solver installation
+  depends on native wheels available for the selected Python/platform pair.
+  Local native tests use Python 3.13 / libRoadRunner 2.12.0; CI is configured
+  to exercise the optional backend on Python 3.12.</li>
+</ul>
+<p>For other projects, run an actual addon simulation with the intended coupling.
+Studio open/save/reopen remains outstanding. Record the tested
+PhysiCell, Studio, solver, operating system, units, and integration settings.</p>
+<p>Phenotype secretion tokens (<code>ssr_</code>, <code>ssd_</code>, <code>ser_</code>, <code>sur_</code>) cannot target
+substrate names containing underscores in PhysiCell 1.14.2: the addon uses
+only the final segment (<code>ssr_growth_factor</code> targets <code>factor</code>). Authoring
+rejects these tokens; imported XML is preserved and validation reports the
+requested and interpreted names. Direct <code>PC_substrate="growth_factor"</code>
+mappings remain supported.</p>
+<p>For configurations using both MaBoSS and RoadRunner, keep the default cell
+(name <code>default</code> or ID 0) free of an intracellular model, and attach the two
+backends to separate children. PhysiCell 1.14.2 may initialize a parent's
+already cloned solver when a child requests another backend. Compatibility
+warnings name the parent and child, including implicit inheritance in emitted
+XML. Python preservation of mixed XML is tested; native dispatch with both
+addons compiled and Studio GUI open/save/reopen remain pending.</p>
+<p>Attaching either backend to a cell that already has a model now requires
+<code>replace=True</code>, including MaBoSS-to-MaBoSS replacement. This prevents silent
+loss of mappings, mutations and initial values. Existing callers that intended
+to discard the old model should pass that flag; use settings/mapping methods
+when editing the existing model instead. Inherited template initialization is
+unchanged.</p>
+<h3 id="independent-roadrunner-models">Independent RoadRunner models<a class="headerlink" href="#independent-roadrunner-models" title="Permanent link">&para;</a></h3>
+<p>The native RoadRunner addon clones the default cell's mappings and overlays
+child targets. <code>replace=True</code> replaces Python state; it cannot clear a cloned
+native mapping by omitting it from XML. Export rejects a child missing a target
+that its emitted default parent would add, naming both models and the inherited
+token/species. File validation checks these effective mappings against the
+child's SBML asset as well as the stored maps.</p>
+<p>For independent models, leave the default cell model-free and attach each model
+to a separate child. Deliberate inheritance and explicit overrides of the same
+target remain supported. Validation and export do not alter stored mappings.</p>
+<h3 id="saving-and-running-through-studio">Saving and running through Studio<a class="headerlink" href="#saving-and-running-through-studio" title="Permanent link">&para;</a></h3>
+<p>Studio can rewrite the settings file when saving or starting a run. Keep a
+separate generated original and compare the saved copy, including substrate
+unit labels, death transition rates and membrane mechanics. Preserved SBML
+filenames and mappings establish only that the intracellular section survived;
+they do not establish lossless preservation of the whole model or identical
+simulation behavior. A local save has changed fields in these other sections,
+so full Studio round-trip compatibility remains an open validation boundary.</p>
+<p>If an executable built against a current RoadRunner SDK reports a missing
+legacy dependency such as <code>libtinfo.so.5</code>, check the environment inherited by
+Studio. An older SDK in <code>LD_LIBRARY_PATH</code> can override the executable's Linux
+<code>RUNPATH</code>. Start Studio with the intended SDK library directory first in that
+variable, or select an executable launcher that sets it before starting the
+simulation. Use the ODE example's compiled executable and project directory so
+its SBML paths and project-specific C++ coupling are available.</p>
+<h3 id="parent-order-in-imported-files">Parent order in imported files<a class="headerlink" href="#parent-order-in-imported-files" title="Permanent link">&para;</a></h3>
+<p>Python resolves named parents even when they appear later in the source XML.
+PhysiCell 1.14.2 initializes cells in document order and may use its default
+instead of a parent that has not yet been initialized. The validation command
+warns about later parents in the original file; place parents first or use the
+flattened Python export, which includes resolved model filenames and mappings.
+A source containing only positive IDs and no named default also receives a
+warning about the native default's implicit index. IDs are never silently
+renumbered to address these hazards.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

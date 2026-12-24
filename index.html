@@ -284,6 +284,44 @@
   
   
     <li class="md-tabs__item">
+      <a href="SBML/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  SBML and RoadRunner
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="ode-energy-equivalence/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  ODE Example
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
       <a href="API/" class="md-tabs__link">
         
   
@@ -379,24 +417,6 @@
         
       
       
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Home
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
       <a href="." class="md-nav__link md-nav__link--active">
         
   
@@ -413,91 +433,6 @@
   
 
       </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Installation
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#quick-start" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Quick start
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#edit-existing-settings" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Edit existing settings
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#physiboss" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        PhysiBoSS
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#cell-rules-and-initial-conditions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Cell rules and initial conditions
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#validation-and-development" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Validation and development
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
       
     </li>
   
@@ -545,6 +480,60 @@
     
   
     Advanced Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="SBML/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SBML and RoadRunner
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ode-energy-equivalence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ODE Example
   
 
     
@@ -632,82 +621,26 @@
 
 
 <h1 id="physicell-settings">PhysiCell Settings<a class="headerlink" href="#physicell-settings" title="Permanent link">&para;</a></h1>
-<p>Python tools for constructing and editing PhysiCell and PhysiBoSS settings,
-with SBML/LibRoadRunner integration in development. The base package uses only
-Python's standard library and supports Python 3.8 and later.</p>
-<p><a href="https://marcorusc.github.io/PhysiCell_Settings/">Documentation</a> ·
-<a href="https://pypi.org/project/physicell-settings/">PyPI</a> ·
-<a href="docs/audit-2026-12-23.md">Repository audit</a></p>
-<h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span>physicell-settings
+<p>Construct and edit PhysiCell and PhysiBoSS settings from Python. The base
+installation uses only the standard library. Version 0.7.0 adds RoadRunner
+configuration and optional SBML authoring and solver checks:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'physicell-settings[sbml]'</span>
 </code></pre></div>
-<p>The latest published version is <strong>0.6.3</strong>. This checkout contains unreleased
-maintenance fixes; install the development version with:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">physicell_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">PhysiCellConfig</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">config</span> <span class="o">=</span> <span class="n">PhysiCellConfig</span><span class="p">()</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">config</span><span class="o">.</span><span class="n">substrates</span><span class="o">.</span><span class="n">add_substrate</span><span class="p">(</span><span class="s2">"oxygen"</span><span class="p">)</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_types</span><span class="o">.</span><span class="n">add_cell_type</span><span class="p">(</span><span class="s2">"tumor"</span><span class="p">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_types</span><span class="o">.</span><span class="n">set_cycle_model</span><span class="p">(</span><span class="s2">"tumor"</span><span class="p">,</span> <span class="s2">"live"</span><span class="p">)</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">config</span><span class="o">.</span><span class="n">save_xml</span><span class="p">(</span><span class="s2">"PhysiCell_settings.xml"</span><span class="p">)</span>
 </code></pre></div>
-<h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">physicell_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">PhysiCellConfig</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">config</span> <span class="o">=</span> <span class="n">PhysiCellConfig</span><span class="p">()</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">config</span><span class="o">.</span><span class="n">domain</span><span class="o">.</span><span class="n">set_bounds</span><span class="p">(</span><span class="n">x_min</span><span class="o">=-</span><span class="mi">500</span><span class="p">,</span> <span class="n">x_max</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">y_min</span><span class="o">=-</span><span class="mi">500</span><span class="p">,</span> <span class="n">y_max</span><span class="o">=</span><span class="mi">500</span><span class="p">)</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">config</span><span class="o">.</span><span class="n">substrates</span><span class="o">.</span><span class="n">add_substrate</span><span class="p">(</span><span class="s2">"oxygen"</span><span class="p">,</span> <span class="n">diffusion_coefficient</span><span class="o">=</span><span class="mf">100000.0</span><span class="p">,</span> <span class="n">decay_rate</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_types</span><span class="o">.</span><span class="n">add_cell_type</span><span class="p">(</span><span class="s2">"cancer_cell"</span><span class="p">)</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_types</span><span class="o">.</span><span class="n">set_cycle_model</span><span class="p">(</span><span class="s2">"cancer_cell"</span><span class="p">,</span> <span class="s2">"Ki67_basic"</span><span class="p">)</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">config</span><span class="o">.</span><span class="n">save_xml</span><span class="p">(</span><span class="s2">"PhysiCell_settings.xml"</span><span class="p">)</span>
-</code></pre></div>
-<h2 id="edit-existing-settings">Edit existing settings<a class="headerlink" href="#edit-existing-settings" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">physicell_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">PhysiCellConfig</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">config</span> <span class="o">=</span> <span class="n">PhysiCellConfig</span><span class="o">.</span><span class="n">from_xml</span><span class="p">(</span><span class="s2">"PhysiCell_settings.xml"</span><span class="p">)</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_types</span><span class="o">.</span><span class="n">set_motility</span><span class="p">(</span><span class="s2">"cancer_cell"</span><span class="p">,</span> <span class="n">speed</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">issues</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">config</span><span class="o">.</span><span class="n">save_xml</span><span class="p">(</span><span class="s2">"edited_settings.xml"</span><span class="p">)</span>
-</code></pre></div>
-<p>Imports are transactional: failure leaves the existing configuration intact.
-<code>copy()</code> retains in-memory rules, and XML generation leaves the source model
-unchanged. Imported cell IDs stay stable; inherited phenotypes are materialized
-on export. <code>merge=True</code> overlays incoming named cell/substrate entries while
-preserving entries absent from the import.</p>
-<h2 id="physiboss">PhysiBoSS<a class="headerlink" href="#physiboss" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">physicell_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">PhysiCellConfig</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">config</span> <span class="o">=</span> <span class="n">PhysiCellConfig</span><span class="p">()</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">config</span><span class="o">.</span><span class="n">substrates</span><span class="o">.</span><span class="n">add_substrate</span><span class="p">(</span><span class="s2">"oxygen"</span><span class="p">)</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_types</span><span class="o">.</span><span class="n">add_cell_type</span><span class="p">(</span><span class="s2">"tumor"</span><span class="p">)</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">config</span><span class="o">.</span><span class="n">physiboss</span><span class="o">.</span><span class="n">add_intracellular_model</span><span class="p">(</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="s2">"tumor"</span><span class="p">,</span> <span class="n">bnd_filename</span><span class="o">=</span><span class="s2">"./config/model.bnd"</span><span class="p">,</span> <span class="n">cfg_filename</span><span class="o">=</span><span class="s2">"./config/model.cfg"</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="p">)</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="n">config</span><span class="o">.</span><span class="n">physiboss</span><span class="o">.</span><span class="n">set_intracellular_settings</span><span class="p">(</span><span class="s2">"tumor"</span><span class="p">,</span> <span class="n">intracellular_dt</span><span class="o">=</span><span class="mf">12.0</span><span class="p">)</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="n">config</span><span class="o">.</span><span class="n">physiboss</span><span class="o">.</span><span class="n">add_intracellular_initial_value</span><span class="p">(</span><span class="s2">"tumor"</span><span class="p">,</span> <span class="s2">"p53"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="n">config</span><span class="o">.</span><span class="n">physiboss</span><span class="o">.</span><span class="n">add_intracellular_input</span><span class="p">(</span><span class="s2">"tumor"</span><span class="p">,</span> <span class="s2">"oxygen"</span><span class="p">,</span> <span class="s2">"Oxygen"</span><span class="p">)</span>
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="n">config</span><span class="o">.</span><span class="n">physiboss</span><span class="o">.</span><span class="n">add_intracellular_output</span><span class="p">(</span><span class="s2">"tumor"</span><span class="p">,</span> <span class="s2">"apoptosis"</span><span class="p">,</span> <span class="s2">"Apoptosis"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
-</code></pre></div>
-<h2 id="cell-rules-and-initial-conditions">Cell rules and initial conditions<a class="headerlink" href="#cell-rules-and-initial-conditions" title="Permanent link">&para;</a></h2>
-<p>Rules are saved separately from settings XML:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">physicell_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">PhysiCellConfig</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">config</span> <span class="o">=</span> <span class="n">PhysiCellConfig</span><span class="p">()</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">config</span><span class="o">.</span><span class="n">substrates</span><span class="o">.</span><span class="n">add_substrate</span><span class="p">(</span><span class="s2">"oxygen"</span><span class="p">)</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_types</span><span class="o">.</span><span class="n">add_cell_type</span><span class="p">(</span><span class="s2">"tumor"</span><span class="p">)</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_rules</span><span class="o">.</span><span class="n">add_rule</span><span class="p">(</span><span class="s2">"tumor"</span><span class="p">,</span> <span class="s2">"oxygen"</span><span class="p">,</span> <span class="s2">"increases"</span><span class="p">,</span> <span class="s2">"apoptosis"</span><span class="p">,</span> <span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_rules</span><span class="o">.</span><span class="n">generate_csv</span><span class="p">(</span><span class="s2">"config/rules.csv"</span><span class="p">)</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="n">config</span><span class="o">.</span><span class="n">cell_rules</span><span class="o">.</span><span class="n">add_ruleset</span><span class="p">(</span><span class="s2">"tumor_rules"</span><span class="p">,</span> <span class="n">folder</span><span class="o">=</span><span class="s2">"./config"</span><span class="p">,</span> <span class="n">filename</span><span class="o">=</span><span class="s2">"rules.csv"</span><span class="p">)</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="n">config</span><span class="o">.</span><span class="n">initial_conditions</span><span class="o">.</span><span class="n">add_csv_file</span><span class="p">(</span><span class="s2">"cells.csv"</span><span class="p">,</span> <span class="n">folder</span><span class="o">=</span><span class="s2">"./config"</span><span class="p">,</span> <span class="n">enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="n">config</span><span class="o">.</span><span class="n">set_number_of_cells</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="n">config</span><span class="o">.</span><span class="n">save_xml</span><span class="p">(</span><span class="s2">"PhysiCell_settings.xml"</span><span class="p">)</span>
-</code></pre></div>
-<p>Provide <code>cells.csv</code> using the format expected by your PhysiCell project. The
-cluster, single-cell, and rectangular-region helpers serialize custom XML;
-stock PhysiCell does not read those geometry elements without custom code.</p>
-<h2 id="validation-and-development">Validation and development<a class="headerlink" href="#validation-and-development" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>physicell-config-test
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>physicell-config-test<span class="w"> </span>PhysiCell_settings.xml
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>tests
-</code></pre></div>
-<p><code>validate()</code> returns configuration errors and rule-name warnings.</p>
-<p>See <a href="CONTRIBUTING.md">contribution guidance</a> and the <a href="docs/api_reference.md">API reference</a>.
-Published distribution and runtime metadata currently identify the license as
-GPLv3; see <a href="LICENSE">LICENSE</a>.</p>
+<p>Start with the <a href="API/">public API guide</a> and <a href="AdvancedFeatures/">advanced features</a>.
+For SBML see <a href="SBML/">RoadRunner configuration and authoring</a>. The
+<a href="api_reference/">generated API reference</a> lists the current interfaces.</p>
+<p>See <a href="SBML/#runtime-compatibility-boundaries">runtime compatibility</a> for the
+supported XML formats and PhysiCell addon requirements.</p>
+<p>The <a href="ode-energy-equivalence/">ODE energy example</a> reconstructs a released
+PhysiCell intracellular model and explains how to compare native simulations.</p>
 
 
 

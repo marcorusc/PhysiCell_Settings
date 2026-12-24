@@ -282,6 +282,44 @@
   
   
     <li class="md-tabs__item">
+      <a href="../SBML/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  SBML and RoadRunner
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ode-energy-equivalence/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  ODE Example
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
       <a href="../API/" class="md-tabs__link">
         
   
@@ -432,6 +470,60 @@
     
   
     Advanced Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../SBML/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SBML and RoadRunner
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ode-energy-equivalence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ODE Example
   
 
     
@@ -1134,22 +1226,26 @@ Links to PhysiCell documentation, papers, etc.</p>
 <a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a>
 <a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a>### Creating a New Release
 <a id="__codelineno-10-21" name="__codelineno-10-21" href="#__codelineno-10-21"></a>
-<a id="__codelineno-10-22" name="__codelineno-10-22" href="#__codelineno-10-22"></a>1. **Update version number** in `setup.py`:
-<a id="__codelineno-10-23" name="__codelineno-10-23" href="#__codelineno-10-23"></a>   ```python
-<a id="__codelineno-10-24" name="__codelineno-10-24" href="#__codelineno-10-24"></a>   version="X.Y.Z",
+<a id="__codelineno-10-22" name="__codelineno-10-22" href="#__codelineno-10-22"></a>1. **Update version numbers** in `setup.py` and `physicell_config/__init__.py`.
+<a id="__codelineno-10-23" name="__codelineno-10-23" href="#__codelineno-10-23"></a>   Keep the setup version, `__version__`, and `VERSION` tuple consistent:
+<a id="__codelineno-10-24" name="__codelineno-10-24" href="#__codelineno-10-24"></a>   ```python
+<a id="__codelineno-10-25" name="__codelineno-10-25" href="#__codelineno-10-25"></a>   version="X.Y.Z",
 </code></pre></div>
 <ol>
 <li><strong>Update CHANGELOG.md</strong> with release notes</li>
 <li><strong>Commit and push changes</strong>:</li>
 </ol>
-<p><div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>git<span class="w"> </span>add<span class="w"> </span>setup.py<span class="w"> </span>CHANGELOG.md
+<p><div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>git<span class="w"> </span>add<span class="w"> </span>setup.py<span class="w"> </span>physicell_config/__init__.py<span class="w"> </span>CHANGELOG.md
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"chore: bump version to X.Y.Z"</span>
 <a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>git<span class="w"> </span>push
 </code></pre></div>
-4. <strong>Create and push a version tag</strong>:</p>
+4. <strong>Merge release changes into <code>master</code> and wait for CI to pass</strong>, then create
+   and push a version tag at that tested commit:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>git<span class="w"> </span>tag<span class="w"> </span>-a<span class="w"> </span>vX.Y.Z<span class="w"> </span>-m<span class="w"> </span><span class="s2">"Release version X.Y.Z"</span>
 <a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>vX.Y.Z
 </code></pre></div>
+<p>The tag push triggers PyPI publication. Create the GitHub Release against
+   this existing tag to add release notes.</p>
 <h3 id="automated-deployment-workflow">Automated Deployment Workflow<a class="headerlink" href="#automated-deployment-workflow" title="Permanent link">&para;</a></h3>
 <p>When a version tag (e.g., <code>vX.Y.Z</code>) is pushed:</p>
 <ol>

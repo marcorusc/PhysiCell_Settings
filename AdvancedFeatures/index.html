@@ -16,7 +16,7 @@
         <link rel="prev" href="../api_reference/">
       
       
-        <link rel="next" href="../API/">
+        <link rel="next" href="../SBML/">
       
       
         
@@ -274,6 +274,44 @@
     
   
   Advanced Features
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../SBML/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  SBML and RoadRunner
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ode-energy-equivalence/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  ODE Example
 
       </a>
     </li>
@@ -583,6 +621,60 @@
   
   
     <li class="md-nav__item">
+      <a href="../SBML/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SBML and RoadRunner
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ode-energy-equivalence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ODE Example
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../API/" class="md-nav__link">
         
   
@@ -731,8 +823,8 @@ formerly in the separate <code>cell_rules_csv.py</code> helper:</p>
 <li><code>get_signal_by_name(name)</code> / <code>get_behavior_by_name(name)</code> – look up by name</li>
 <li><code>print_available_signals()</code> / <code>print_available_behaviors()</code> / <code>print_context()</code> / <code>print_rules()</code></li>
 </ul>
-<p>Context awareness ensures that generated rules only reference entities
-present in the configuration.</p>
+<p>Context awareness reports unrecognized names as warnings. Custom names remain
+allowed; inspect the diagnostics returned by <code>validate_rules()</code>.</p>
 <h2 id="physiboss-integration">PhysiBoSS Integration<a class="headerlink" href="#physiboss-integration" title="Permanent link">&para;</a></h2>
 <p><code>physicell_config/modules/physiboss.py</code></p>
 <p><code>PhysiBoSSModule</code> enables intracellular boolean networks. Typical usage:</p>
@@ -763,7 +855,9 @@ For example, death rates and disabled motility also survive export/reload:</p>
 </code></pre></div>
 <h2 id="initial-conditions">Initial Conditions<a class="headerlink" href="#initial-conditions" title="Permanent link">&para;</a></h2>
 <p><code>physicell_config/modules/initial_conditions.py</code></p>
-<p>Methods allow direct placement of cells or reading from CSV:</p>
+<p>The CSV reference is supported by stock PhysiCell. Geometry helpers below emit
+custom XML and require project-specific runtime code; they do not generate a
+CSV placement file automatically:</p>
 <ul>
 <li><code>add_cell_cluster(cell_type, x, y, z=0.0, radius=100.0, num_cells=100)</code></li>
 <li><code>add_single_cell(cell_type, x, y, z=0.0)</code></li>
