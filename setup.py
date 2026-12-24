@@ -11,11 +11,11 @@ setup(
     description="User-friendly Python package for generating PhysiCell_settings.xml configuration files",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/mruscone/PhysiCell_Settings",
+    url="https://github.com/marcorusc/PhysiCell_Settings",
     project_urls={
-        "Bug Tracker": "https://github.com/mruscone/PhysiCell_Settings/issues",
-        "Documentation": "https://github.com/mruscone/PhysiCell_Settings#readme",
-        "Source Code": "https://github.com/mruscone/PhysiCell_Settings",
+        "Bug Tracker": "https://github.com/marcorusc/PhysiCell_Settings/issues",
+        "Documentation": "https://marcorusc.github.io/PhysiCell_Settings/",
+        "Source Code": "https://github.com/marcorusc/PhysiCell_Settings",
     },
     packages=find_packages(),
     classifiers=[
@@ -44,9 +44,9 @@ setup(
             "mypy",
         ],
         "docs": [
-            "sphinx>=4.0",
-            "sphinx-rtd-theme",
-            "myst-parser",
+            "mkdocs<2",
+            "mkdocs-material",
+            "mkdocstrings[python]",
         ],
     },
     entry_points={

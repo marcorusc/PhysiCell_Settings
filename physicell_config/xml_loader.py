@@ -34,13 +34,14 @@ class XMLLoader:
     PhysiCellConfig instances with the loaded data.
     """
     
-    def __init__(self, config_instance):
+    def __init__(self, config_instance, merge: bool = False):
         """Initialize XMLLoader with reference to PhysiCellConfig instance.
         
         Args:
             config_instance: PhysiCellConfig instance to populate with loaded data
         """
         self.config = config_instance
+        self.merge = merge
         self.logger = logging.getLogger(f"{__name__}.{self.__class__.__name__}")
     
     def validate_physicell_xml(self, xml_file_path: Union[str, Path]) -> Tuple[bool, str]:
@@ -139,7 +140,7 @@ class XMLLoader:
         
         # Validate that this is a PhysiCell XML file
         is_valid, error_message = self.validate_physicell_xml(filename)
-        if not is_valid:
+        if not is_valid and not self.merge:
             raise XMLValidationError(f"Invalid PhysiCell XML file '{filename}': {error_message}")
             
         self.logger.info(f"Loading XML configuration from: {filename}")
@@ -185,6 +186,8 @@ class XMLLoader:
         """
         if root.tag != "PhysiCell_settings":
             raise XMLValidationError(f"Expected 'PhysiCell_settings' root element, got '{root.tag}'")
+
+        self.config.xml_attributes.update(root.attrib)
             
         # Parse XML into section elements
         sections = self._parse_xml_structure(root)
@@ -290,7 +293,7 @@ class XMLLoader:
             micro_elem: XML element containing microenvironment setup, or None if section missing
         """
         if micro_elem is not None:
-            self.config.substrates.load_from_xml(micro_elem)
+            self.config.substrates.load_from_xml(micro_elem, merge=self.merge)
             
     def _load_cell_definitions(self, cell_defs_elem: Optional[ET.Element]) -> None:
         """Parse cell types section.
@@ -299,7 +302,7 @@ class XMLLoader:
             cell_defs_elem: XML element containing cell definitions, or None if section missing
         """
         if cell_defs_elem is not None:
-            self.config.cell_types.load_from_xml(cell_defs_elem)
+            self.config.cell_types.load_from_xml(cell_defs_elem, merge=self.merge)
             
     def _load_initial_conditions(self, init_elem: Optional[ET.Element]) -> None:
         """Parse initial conditions section.

@@ -1,387 +1,107 @@
 # PhysiCell Settings
 
-A powerful, modular Python package for generating PhysiCell_settings.xml configuration files with comprehensive parameter coverage, intuitive API design, and maintainable architecture.
+Python tools for constructing and editing PhysiCell and PhysiBoSS settings,
+with SBML/LibRoadRunner integration in development. The base package uses only
+Python's standard library and supports Python 3.8 and later.
 
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
-[![PyPI version](https://img.shields.io/pypi/v/physicell-settings.svg)](https://pypi.org/project/physicell-settings/)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-teal.svg)](https://marcorusc.github.io/PhysiCell_Settings/)
+[Documentation](https://marcorusc.github.io/PhysiCell_Settings/) ·
+[PyPI](https://pypi.org/project/physicell-settings/) ·
+[Repository audit](docs/audit-2026-12-23.md)
 
-## 🚀 Overview
-
-The PhysiCell Settings package provides a powerful yet simple API for creating complex PhysiCell simulations. Built with a modern modular architecture, it handles all aspects of PhysiCell configuration with a focus on ease of use, maintainability, and compatibility with existing PhysiCell standards.
-
-## 📦 Installation
-
-Install from PyPI using pip:
+## Installation
 
 ```bash
 pip install physicell-settings
 ```
 
-**Requirements:**
+The latest published version is **0.6.3**. This checkout contains unreleased
+maintenance fixes; install the development version with:
 
-- Python 3.8 or higher
-- No external dependencies (uses only Python standard library)
+```bash
+pip install -e .
+```
 
-## 🚀 Quick Start
+
+## Quick start
 
 ```python
-import physicell_config
 from physicell_config import PhysiCellConfig
 
-# Create a new configuration
 config = PhysiCellConfig()
-
-# Set up simulation domain
 config.domain.set_bounds(x_min=-500, x_max=500, y_min=-500, y_max=500)
-
-# Add substrates
-config.substrates.add_substrate(
-    name="oxygen", 
-    diffusion_coefficient=100000.0,
-    decay_rate=0.1
-)
-
-# Add cell type
-config.cell_types.add_cell_type(
-    name="cancer_cell",
-    cycle_model="Ki67_basic"
-)
-
-# Save configuration
-config.save("PhysiCell_settings.xml")
+config.substrates.add_substrate("oxygen", diffusion_coefficient=100000.0, decay_rate=0.1)
+config.cell_types.add_cell_type("cancer_cell")
+config.cell_types.set_cycle_model("cancer_cell", "Ki67_basic")
+config.save_xml("PhysiCell_settings.xml")
 ```
 
-##  Development Status
-
-**Current Version:** 0.5.0
-
-This package is stable and actively maintained. All core features are working and covered by regression tests.
-
-## ✨ Key Features
-
-- **🏗️ Modular Architecture** - Well-organized, maintainable codebase with focused modules
-- **🎯 Simple & Intuitive** - Clean API with sensible defaults and method chaining
-- **🔧 Comprehensive Coverage** - All PhysiCell features: domain, substrates, cells, rules, PhysiBoSS
-- **✅ Built-in Validation** - Configuration validation with detailed error reporting
-- **🔄 Full Compatibility** - Generates standard PhysiCell XML, reproduces existing configs
-- **🧬 Advanced Features** - Cell rules, PhysiBoSS integration, initial conditions, enhanced visualization
-- **📊 Cell Rules CSV** - Context-aware generation of rules.csv files with signal/behavior validation
-- **📚 Well Documented** - Extensive examples and clear modular documentation
-
-### 🎯 Perfect For
-
-- **Researchers** building new PhysiCell models with complex requirements
-- **Developers** programmatically generating parameter sweeps and batch simulations
-- **Teams** collaborating on large simulation projects with maintainable code
-- **Educators** teaching computational biology with clear, reproducible examples
-
-## 🏗️ Modular Architecture
-
-The configuration builder uses a modular composition pattern that provides:
-
-- **Clean Separation**: Each module handles one aspect of configuration
-- **Easy Maintenance**: Small, focused files instead of monolithic code
-- **Team Development**: Multiple developers can work on different modules
-- **Extensibility**: Easy to add new modules without affecting existing code
-
-### Module Structure
-
-```
-├── config_builder_modular.py       # Main configuration class
-└── modules/
-    ├── domain.py                # Simulation domain and mesh
-    ├── substrates.py            # Microenvironment substrates  
-    ├── cell_types.py            # Cell definitions and phenotypes
-    ├── cell_rules.py            # Cell behavior rules and CSV generation with context awareness
-    ├── physiboss.py             # PhysiBoSS boolean networks
-    ├── initial_conditions.py    # Initial cell placement
-    ├── save_options.py          # Output and visualization
-    └── options.py               # Simulation parameters
-```
-
-## 🚀 Quick Start
-
-### Installation
-
-The package is available on PyPI for easy installation:
-
-```bash
-pip install physicell-settings
-```
-
-### Basic Usage
+## Edit existing settings
 
 ```python
-import physicell_config
 from physicell_config import PhysiCellConfig
 
-# Create configuration
-config = PhysiCellConfig()
-
-# Set up simulation domain
-config.domain.set_bounds(x_min=-400, x_max=400, y_min=-400, y_max=400)
-
-# Add substrates
-config.substrates.add_substrate(
-    name="oxygen", 
-    diffusion_coefficient=100000.0,
-    decay_rate=0.1
-)
-
-# Add cell type
-config.cell_types.add_cell_type(
-    name="cancer_cell",
-    cycle_model="Ki67_basic"
-)
-```
-
-### Advanced Modular Usage
-
-```python
-# Direct module access for advanced features
-config.domain.set_bounds(-500, 500, -500, 500)
-config.substrates.add_substrate("glucose", diffusion_coefficient=50000.0)
-
-config.cell_types.add_cell_type("immune_cell")
-config.cell_types.set_motility("immune_cell", speed=2.0, enabled=True)
-config.cell_types.add_secretion("immune_cell", "oxygen", uptake_rate=5.0)
-
-config.cell_rules.add_rule("oxygen", "proliferation", "cancer_cell")
-config.physiboss.enable_physiboss("boolean_model.bnd")
-config.initial_conditions.add_cell_cluster("cancer_cell", x=0, y=0, radius=100)
-```
-
-## 📖 Examples
-
-### Complete Tumor-Immune Simulation
-
-```python
-from config_builder_modular import PhysiCellConfig
-
-# Create configuration
-config = PhysiCellConfig()
-
-# Setup domain  
-config.domain.set_bounds(-600, 600, -600, 600)
-config.domain.set_mesh(20.0, 20.0)
-
-# Add substrates
-config.substrates.add_substrate("oxygen", 
-    diffusion_coefficient=100000.0,
-    decay_rate=0.1, 
-    initial_condition=38.0)
-
-config.substrates.add_substrate("glucose",
-    diffusion_coefficient=50000.0,
-    decay_rate=0.01,
-    initial_condition=10.0)
-
-# Add cell types
-config.cell_types.add_cell_type("cancer_cell")
+config = PhysiCellConfig.from_xml("PhysiCell_settings.xml")
 config.cell_types.set_motility("cancer_cell", speed=0.5, enabled=True)
-config.cell_types.add_secretion("cancer_cell", "oxygen", uptake_rate=10.0)
-
-config.cell_types.add_cell_type("immune_cell")  
-config.cell_types.set_motility("immune_cell", speed=2.0, enabled=True)
-
-# Add initial conditions
-config.initial_conditions.add_cell_cluster("cancer_cell", x=0, y=0, radius=150, num_cells=100)
-config.initial_conditions.add_cell_cluster("immune_cell", x=300, y=300, radius=50, num_cells=20)
-
-# Add cell rules to XML
-config.cell_rules.add_rule(
-    signal="oxygen",
-    behavior="proliferation",
-    cell_type="cancer_cell",
-    min_signal=0.0,
-    max_signal=38.0,
-    min_behavior=0.0,
-    max_behavior=0.05
-)
-
-# Configure visualization
-config.save_options.set_svg_options(
-    interval=120.0,
-    plot_substrate=True,
-    substrate_to_plot="oxygen",
-    cell_color_by="cell_type"
-)
-
-# Save configuration
-config.save_xml("tumor_immune_simulation.xml")
+issues = config.validate()
+config.save_xml("edited_settings.xml")
 ```
 
-### Loading Cell Rules from CSV
+Imports are transactional: failure leaves the existing configuration intact.
+`copy()` retains in-memory rules, and XML generation leaves the source model
+unchanged. Imported cell IDs stay stable; inherited phenotypes are materialized
+on export. `merge=True` overlays incoming named cell/substrate entries while
+preserving entries absent from the import.
+
+## PhysiBoSS
 
 ```python
-# Create rules CSV file
-import csv
+from physicell_config import PhysiCellConfig
 
-rules = [
-    {"signal": "oxygen", "behavior": "proliferation", "cell_type": "cancer_cell", 
-     "min_signal": 0.0, "max_signal": 38.0, "min_behavior": 0.0, "max_behavior": 0.05},
-    {"signal": "pressure", "behavior": "apoptosis", "cell_type": "cancer_cell",
-     "min_signal": 0.0, "max_signal": 1.0, "min_behavior": 0.0, "max_behavior": 0.1}
-]
-
-with open("cell_rules.csv", "w", newline="") as f:
-    writer = csv.DictWriter(f, fieldnames=rules[0].keys())
-    writer.writeheader()
-    writer.writerows(rules)
-
-# Load rules in configuration
-config.cell_rules.load_rules_from_csv("cell_rules.csv")
+config = PhysiCellConfig()
+config.substrates.add_substrate("oxygen")
+config.cell_types.add_cell_type("tumor")
+config.physiboss.add_intracellular_model(
+    "tumor", bnd_filename="./config/model.bnd", cfg_filename="./config/model.cfg"
+)
+config.physiboss.set_intracellular_settings("tumor", intracellular_dt=12.0)
+config.physiboss.add_intracellular_initial_value("tumor", "p53", 1)
+config.physiboss.add_intracellular_input("tumor", "oxygen", "Oxygen")
+config.physiboss.add_intracellular_output("tumor", "apoptosis", "Apoptosis", value=0.01)
 ```
 
-## 🧪 Testing and Validation
+## Cell rules and initial conditions
 
-### Run Demo
+Rules are saved separately from settings XML:
+
+```python
+from physicell_config import PhysiCellConfig
+
+config = PhysiCellConfig()
+config.substrates.add_substrate("oxygen")
+config.cell_types.add_cell_type("tumor")
+config.cell_rules.add_rule("tumor", "oxygen", "increases", "apoptosis", 0.01, 0.5, 4, 0)
+config.cell_rules.generate_csv("config/rules.csv")
+config.cell_rules.add_ruleset("tumor_rules", folder="./config", filename="rules.csv")
+config.initial_conditions.add_csv_file("cells.csv", folder="./config", enabled=True)
+config.set_number_of_cells(0)
+config.save_xml("PhysiCell_settings.xml")
+```
+
+Provide `cells.csv` using the format expected by your PhysiCell project. The
+cluster, single-cell, and rectangular-region helpers serialize custom XML;
+stock PhysiCell does not read those geometry elements without custom code.
+
+## Validation and development
 
 ```bash
-python demo_modular.py
+physicell-config-test
+physicell-config-test PhysiCell_settings.xml
+python -m pytest -q tests
 ```
 
-### Configuration Validation
+`validate()` returns configuration errors and rule-name warnings.
 
-```python
-# Built-in validation
-issues = config.validate()
-if issues:
-    for issue in issues:
-        print(f"⚠️  {issue}")
-else:
-    print("✅ Configuration is valid!")
 
-# Get configuration summary
-summary = config.get_summary()
-print(f"Substrates: {summary['substrates']}")
-print(f"Cell types: {summary['cell_types']}")
-```
-
-## 📁 Project Structure
-
-```
-physicell_config/
-├── README.md                          # This file
-├── config_builder.py                  # Main configuration class
-├── demo_modular.py                    # Demonstration script
-├── modules/                           # Modular components
-│   ├── __init__.py
-│   ├── base.py                        # Common utilities
-│   ├── domain.py                      # Domain configuration
-│   ├── substrates.py                  # Substrate management
-│   ├── cell_types.py                  # Cell type definitions
-│   ├── cell_rules.py                  # Cell behavior rules
-│   ├── physiboss.py                   # PhysiBoSS integration
-│   ├── initial_conditions.py          # Initial cell placement
-│   ├── save_options.py                # Output configuration
-│   └── options.py                     # Simulation options
-├── examples/                          # Example configurations
-│   ├── PhysiCell_settings.xml         # Reference PhysiCell config
-│   ├── basic_tumor.py                 # Basic tumor example
-│   ├── cancer_immune.py               # Cancer-immune interaction
-│   └── physiboss_integration.py       # PhysiBoSS example
-├── MODULAR_ARCHITECTURE.md            # Detailed architecture docs
-├── MODULARIZATION_COMPLETE.md         # Project completion summary
-└── setup.py                          # Package setup
-```
-
-## 🔧 Advanced Features
-
-### PhysiBoSS Integration
-
-```python
-# Enable PhysiBoSS boolean networks
-config.physiboss.enable_physiboss("boolean_model.bnd")
-config.physiboss.add_mutation("mutant_cell", "p53", False)
-config.physiboss.add_initial_value("EGFR", True)
-```
-
-### Complex Initial Conditions
-
-```python
-# Multiple initial condition types
-config.initial_conditions.add_cell_cluster("cancer", 0, 0, radius=100)
-config.initial_conditions.add_single_cell("stem_cell", 200, 200)
-config.initial_conditions.add_rectangular_region("stromal", -300, 300, -300, 300, density=0.3)
-```
-
-### Enhanced Visualization
-
-```python
-# Advanced SVG options
-config.save_options.set_svg_options(
-    plot_substrate=True,
-    substrate_to_plot="oxygen", 
-    cell_color_by="cell_type",
-    interval=60.0
-)
-```
-
-### Cell Rules CSV Generation
-
-```python
-# All cell rules functionality is in config.cell_rules
-rules = config.cell_rules
-rules.update_context_from_config(config)  # sync cell types / substrates
-
-# Explore available signals and behaviors
-rules.print_available_signals(filter_by_type="contact")
-rules.print_available_behaviors(filter_by_type="motility")
-rules.print_context()  # Shows current cell types and substrates
-
-# Add rules following PhysiCell CSV format
-rules.add_rule("tumor", "oxygen", "decreases", "necrosis", 0, 3.75, 8, 0)
-rules.add_rule("tumor", "contact with immune_cell", "increases", "apoptosis", 0.1, 0.5, 4, 0)
-
-# Validate all rules against the embedded registry
-warnings = rules.validate_rules()
-
-# Generate PhysiCell-compatible CSV file
-rules.generate_csv("config/differentiation/rules.csv")
-```
-
-### PhysiBoSS Integration
-
-```python
-# Add intracellular models to cell types
-config.cell_types.add_intracellular_model("T_cell", "maboss")
-config.cell_types.set_intracellular_settings("T_cell", 
-    bnd_filename="tcell.bnd",
-    cfg_filename="tcell.cfg")
-config.cell_types.add_intracellular_mutation("T_cell", "FOXP3", 0)
-```
-
-## 🤝 Contributing
-
-We welcome contributions! The modular architecture makes it easy to:
-
-- Add new modules for additional PhysiCell features
-- Enhance existing modules with new functionality
-- Improve documentation and examples
-- Add comprehensive test suites
-
-## 📧 Support & Contact
-
-- **Author:** Marco Ruscone
-- **Email:** m.ruscone94@gmail.com
-- **PyPI:** https://pypi.org/project/physicell-settings/
-
-For questions, suggestions, or bug reports, please feel free to reach out via email.
-
-## 📄 License
-
-This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- PhysiCell development team for creating the simulation framework
-- The open-source community for inspiration and best practices
-
-### Contributors
-
-Thanks to our external contributors:
-
-- [@zacsims](https://github.com/zacsims) — fixed Dirichlet boundary boolean attribute casing (`enabled="False"` → `enabled="false"`) in the XML output ([#5](https://github.com/mruscone/PhysiCell_Settings/pull/5))
+See [contribution guidance](CONTRIBUTING.md) and the [API reference](docs/api_reference.md).
+Published distribution and runtime metadata currently identify the license as
+GPLv3; see [LICENSE](LICENSE).

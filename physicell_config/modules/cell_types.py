@@ -8,6 +8,7 @@ The class ultimately serializes all definitions to XML under the
 """
 
 from typing import Dict, Any, List, Optional, Tuple
+from copy import deepcopy
 import xml.etree.ElementTree as ET
 from .base import BaseModule
 from .config_loader import config_loader
@@ -35,8 +36,12 @@ class CellTypeModule(BaseModule):
             phenotype defaults and optional intracellular settings used to
             populate the new cell type.
         """
+        identities = {key: row['ID'] for key, row in self.cell_types.items()}
+        identities.setdefault(name, None)
+        cell_id = self._allocate_ids(identities)[name]
         self.cell_types[name] = {
             'name': name,
+            'ID': cell_id,
             'parent_type': parent_type,
             'phenotype': config_loader.get_default_phenotype(template),
             'custom_data': config_loader.get_cell_type_template(template).get('custom_data', {}),
@@ -44,6 +49,11 @@ class CellTypeModule(BaseModule):
             'interactions': {},
             'initial_parameter_distributions': config_loader.get_initial_parameter_distributions_defaults()
         }
+
+        if parent_type != name and parent_type in self.cell_types and template == 'default':
+            inherited = deepcopy(self.cell_types[parent_type])
+            inherited.update(name=name, ID=cell_id, parent_type=parent_type)
+            self.cell_types[name] = inherited
         
         # Add intracellular if specified in template
         template_config = config_loader.get_cell_type_template(template)
@@ -79,7 +89,7 @@ class CellTypeModule(BaseModule):
                 current_secretion['substrate'] = default_params.copy()
         else:
             # Remove the default 'substrate' entry if real substrates are defined
-            if 'substrate' in current_secretion:
+            if 'substrate' not in all_substrates and 'substrate' in current_secretion:
                 del current_secretion['substrate']
             
             # Add missing substrates with default parameters
@@ -92,22 +102,13 @@ class CellTypeModule(BaseModule):
         if 'advanced_chemotaxis' in motility and 'chemotactic_sensitivities' in motility['advanced_chemotaxis']:
             sensitivities = motility['advanced_chemotaxis']['chemotactic_sensitivities']
             
-            # If no substrates are explicitly defined, keep only the default 'substrate' entry
-            if len(all_substrates) == 0:
-                sensitivities.clear()
+            if all_substrates:
+                if 'substrate' not in all_substrates:
+                    sensitivities.pop('substrate', None)
+                for substrate_name in all_substrates:
+                    sensitivities.setdefault(substrate_name, 0.0)
+            elif not sensitivities:
                 sensitivities['substrate'] = 0.0
-            else:
-                user_defined = any(name != 'substrate' for name in sensitivities.keys())
-                
-                if not user_defined:
-                    # Replace placeholder with actual microenvironment substrates
-                    sensitivities.clear()
-                    for substrate_name in all_substrates.keys():
-                        sensitivities[substrate_name] = 0.0
-                else:
-                    # User provided explicit substrates—remove placeholder if it still exists
-                    if 'substrate' in sensitivities:
-                        del sensitivities['substrate']
     
     def _default_phenotype(self) -> Dict[str, Any]:
         """Create default phenotype parameters."""
@@ -158,6 +159,11 @@ class CellTypeModule(BaseModule):
         if fixed_duration is not None and not isinstance(fixed_duration, bool):
             raise ValueError("fixed_duration must be a bool or None")
         
+        # Selecting rates clears obsolete representations on both update/append paths.
+        cycle = self.cell_types[cell_type]['phenotype']['cycle']
+        cycle.pop('phase_durations', None)
+        cycle.pop('phase_transition_rates', None)
+
         # Initialize transition_rates if not present
         if 'transition_rates' not in self.cell_types[cell_type]['phenotype']['cycle']:
             self.cell_types[cell_type]['phenotype']['cycle']['transition_rates'] = []
@@ -379,7 +385,8 @@ class CellTypeModule(BaseModule):
             existing = self.cell_types[cell_type_name]['phenotype']['mechanics'].get(
                 'cell_adhesion_affinities', {})
             # Remove placeholder
-            existing.pop('default', None)
+            if 'default' not in all_names:
+                existing.pop('default', None)
             new_affinities = {}
             for name in all_names:
                 new_affinities[name] = existing.get(name, default_affinity)
@@ -512,6 +519,8 @@ class CellTypeModule(BaseModule):
             Keyword arguments. Valid keys:
             ``cell_cell_adhesion_strength``,
             ``cell_cell_repulsion_strength``,
+            ``cell_BM_adhesion_strength``,
+            ``cell_BM_repulsion_strength``,
             ``relative_maximum_adhesion_distance``,
             ``attachment_elastic_constant``,
             ``attachment_rate``,
@@ -530,6 +539,8 @@ class CellTypeModule(BaseModule):
 
         valid_keys = {
             'cell_cell_adhesion_strength',
+            'cell_BM_adhesion_strength',
+            'cell_BM_repulsion_strength',
             'cell_cell_repulsion_strength',
             'relative_maximum_adhesion_distance',
             'attachment_elastic_constant',
@@ -648,7 +659,7 @@ class CellTypeModule(BaseModule):
             raise ValueError(f"Cell type '{cell_type}' not found")
         
         # Validate substrate name - it should not be the default placeholder
-        if substrate == 'substrate':
+        if substrate == 'substrate' and substrate not in self._config.substrates.substrates:
             raise ValueError("Substrate name cannot be the default placeholder 'substrate'. Use a real substrate name.")
         
         # Validate direction
@@ -680,7 +691,7 @@ class CellTypeModule(BaseModule):
         
         # Validate substrate names - they should not be the default placeholder
         for substrate in substrate_sensitivities.keys():
-            if substrate == 'substrate':
+            if substrate == 'substrate' and substrate not in self._config.substrates.substrates:
                 raise ValueError("Substrate name cannot be the default placeholder 'substrate'. Use real substrate names.")
         
         motility = self.cell_types[cell_type]['phenotype']['motility']
@@ -725,48 +736,24 @@ class CellTypeModule(BaseModule):
         contain an entry for every defined cell type (using ``0.0`` as the
         default rate).  Existing non-default entries are preserved.
         """
-        all_names = list(self.cell_types.keys())
-        for cell_type_name in all_names:
-            ct = self.cell_types[cell_type_name]
-            interactions = ct['phenotype']['cell_interactions']
-            transformations = ct['phenotype']['cell_transformations']
-
-            # --- live_phagocytosis_rates ---
-            rates = interactions.get('live_phagocytosis_rates', {})
-            # Remove placeholder "default" key if real cell types exist
-            if 'default' in rates and len(all_names) > 0:
-                default_val = rates.pop('default')
-            new_rates = {}
-            for name in all_names:
-                new_rates[name] = rates.get(name, 0.0)
-            interactions['live_phagocytosis_rates'] = new_rates
-
-            # --- attack_rates ---
-            rates = interactions.get('attack_rates', {})
-            if 'default' in rates and len(all_names) > 0:
-                rates.pop('default')
-            new_rates = {}
-            for name in all_names:
-                new_rates[name] = rates.get(name, 0.0)
-            interactions['attack_rates'] = new_rates
-
-            # --- fusion_rates ---
-            rates = interactions.get('fusion_rates', {})
-            if 'default' in rates and len(all_names) > 0:
-                rates.pop('default')
-            new_rates = {}
-            for name in all_names:
-                new_rates[name] = rates.get(name, 0.0)
-            interactions['fusion_rates'] = new_rates
-
-            # --- transformation_rates ---
-            rates = transformations.get('transformation_rates', {})
-            if 'default' in rates and len(all_names) > 0:
-                rates.pop('default')
-            new_rates = {}
-            for name in all_names:
-                new_rates[name] = rates.get(name, 0.0)
-            transformations['transformation_rates'] = new_rates
+        all_names = list(self.cell_types)
+        for cell in self.cell_types.values():
+            phenotype = cell['phenotype']
+            containers = (
+                (phenotype['cell_interactions'], 'live_phagocytosis_rates'),
+                (phenotype['cell_interactions'], 'attack_rates'),
+                (phenotype['cell_interactions'], 'fusion_rates'),
+                (phenotype['cell_transformations'], 'transformation_rates'),
+            )
+            for container, field in containers:
+                rates = container.get(field, {}).copy()
+                if 'default' not in all_names and rates.get('default') == 0:
+                    rates.pop('default')
+                normalized = {name: rates.get(name, 0.0) for name in all_names}
+                # Keep unresolved explicit targets so validation can report them;
+                # serialization must not silently erase a configured rate.
+                normalized.update({name: value for name, value in rates.items() if name not in normalized})
+                container[field] = normalized
 
     def add_to_xml(self, parent: ET.Element) -> None:
         """Add cell types configuration to XML."""
@@ -775,10 +762,19 @@ class CellTypeModule(BaseModule):
         
         cell_defs_elem = self._create_element(parent, "cell_definitions")
         
-        for name, cell_type in self.cell_types.items():
+        # PhysiCell's existing default occupies native index zero. Keep its XML
+        # pre-index consistent without renumbering or changing stored order.
+        ordered = list(self.cell_types.items())
+        defaults = [item for item in ordered if item[0] == 'default' or item[1].get('ID') == 0]
+        if len(defaults) > 1:
+            raise ValueError('Ambiguous native default cell')
+        if defaults:
+            ordered.remove(defaults[0])
+            ordered.insert(0, defaults[0])
+        for name, cell_type in ordered:
             cell_def_elem = self._create_element(cell_defs_elem, "cell_definition")
             cell_def_elem.set("name", name)
-            cell_def_elem.set("ID", str(list(self.cell_types.keys()).index(name)))
+            cell_def_elem.set("ID", str(cell_type['ID']))
             
             # Add phenotype
             phenotype_elem = self._create_element(cell_def_elem, "phenotype")
@@ -813,6 +809,8 @@ class CellTypeModule(BaseModule):
             # Intracellular (if present) - handled by PhysiBoSS module
             if 'intracellular' in cell_type['phenotype']:
                 self._config.physiboss.add_intracellular_xml(phenotype_elem, name)
+            if 'molecular' in cell_type['phenotype']:
+                phenotype_elem.append(deepcopy(cell_type['phenotype']['molecular']))
             
             # Custom data
             if cell_type['custom_data']:
@@ -1032,6 +1030,10 @@ class CellTypeModule(BaseModule):
                     self._create_element(options_elem, option, str(value).lower())
         
         # Additional mechanics parameters
+        for parameter in ('cell_BM_adhesion_strength', 'cell_BM_repulsion_strength'):
+            if parameter in mechanics:
+                element = self._create_element(mechanics_elem, parameter, mechanics[parameter])
+                element.set('units', 'micron/min')
         if 'attachment_elastic_constant' in mechanics:
             elem = self._create_element(mechanics_elem, "attachment_elastic_constant", mechanics['attachment_elastic_constant'])
             elem.set("units", "1/min")
@@ -1075,7 +1077,8 @@ class CellTypeModule(BaseModule):
             
             # Handle substrate - use specified substrate or first available substrate
             substrate_name = None
-            if 'substrate' in chemo_data and chemo_data['substrate'] != 'substrate':
+            if 'substrate' in chemo_data and (chemo_data['substrate'] != 'substrate'
+                                             or 'substrate' in self._config.substrates.substrates):
                 substrate_name = chemo_data['substrate']
             else:
                 # Get first available substrate as default
@@ -1138,6 +1141,9 @@ class CellTypeModule(BaseModule):
     def _add_cell_interactions_xml(self, parent: ET.Element, interactions: Dict[str, Any]) -> None:
         """Add cell interactions XML elements."""
         interactions_elem = self._create_element(parent, "cell_interactions")
+        for name, value in interactions.get('legacy_parameters', {}).items():
+            element = self._create_element(interactions_elem, name, value)
+            element.set('units', '1/min')
         
         # Phagocytosis rates
         if 'apoptotic_phagocytosis_rate' in interactions:
@@ -1259,7 +1265,33 @@ class CellTypeModule(BaseModule):
             else:
                 self._create_element(custom_data_elem, key, value)
     
-    def load_from_xml(self, xml_element: Optional[ET.Element]) -> None:
+    @staticmethod
+    def _allocate_ids(identities):
+        """Resolve explicit identities and the native default alias atomically."""
+        identities = dict(identities)
+        explicit = [value for value in identities.values() if value is not None]
+        if any(value < 0 for value in explicit):
+            raise ValueError('Cell IDs must be non-negative')
+        if len(explicit) != len(set(explicit)):
+            raise ValueError('Cell IDs must be unique')
+        defaults = {name for name, value in identities.items() if name == 'default' or value == 0}
+        if len(defaults) > 1:
+            raise ValueError('Ambiguous native default cell: ' + ', '.join(sorted(defaults)))
+        reserved = set(explicit)
+        if 'default' in identities:
+            if identities['default'] is None:
+                identities['default'] = 0
+            reserved.add(0)
+        for name, value in identities.items():
+            if value is None:
+                value = 0
+                while value in reserved:
+                    value += 1
+                identities[name] = value
+                reserved.add(value)
+        return identities
+
+    def load_from_xml(self, xml_element: Optional[ET.Element], merge: bool = False) -> None:
         """Load cell type definitions from XML element.
         
         Args:
@@ -1268,29 +1300,69 @@ class CellTypeModule(BaseModule):
         if xml_element is None:
             return
             
-        # Clear existing cell types
-        self.cell_types = {}
-        
-        # Parse each cell definition
-        cell_definitions = xml_element.findall('cell_definition')
-        for cell_def in cell_definitions:
-            name = cell_def.get('name')
-            if not name:
-                continue
-                
-            cell_id = int(cell_def.get('ID', 0))
+        incoming = {}
+        for element in xml_element.findall('cell_definition'):
+            name = element.get('name')
+            if not name or name in incoming:
+                raise ValueError('Cell definitions must have unique nonempty names')
+            incoming[name] = element
+        identities = {name: row['ID'] for name, row in self.cell_types.items()} if merge else {}
+        for name, element in incoming.items():
+            identities[name] = int(element.get('ID')) if element.get('ID') is not None else identities.get(name)
+        identities = self._allocate_ids(identities)
+        order = list(identities)
+        default_name = next((name for name, value in identities.items() if name == 'default' or value == 0), None)
+        if not merge:
+            self.cell_types = {}
+        resolving = set()
+        resolved = set()
+
+        def resolve(name):
+            if name in resolved:
+                return
+            if name in resolving:
+                raise ValueError(f"Cell inheritance cycle involving '{name}'")
+            resolving.add(name)
+            cell_def = incoming[name]
             parent_type = cell_def.get('parent_type')
-            
-            # Create cell type with basic structure
-            self._create_cell_type_structure(name, parent_type)
-            
-            # Update ID
-            self.cell_types[name]['ID'] = cell_id
-            
+            if parent_type:
+                if parent_type in incoming:
+                    resolve(parent_type)
+                elif parent_type not in self.cell_types:
+                    raise ValueError(f"Unknown parent cell type '{parent_type}' for '{name}'")
+            previous = self.cell_types.get(name) if merge else None
+            implicit_parent = (previous is None and not parent_type and default_name
+                               and name != default_name)
+            if implicit_parent:
+                if default_name in incoming:
+                    resolve(default_name)
+                parent_type = default_name
+            if previous is not None:
+                self.cell_types[name] = deepcopy(previous)
+            elif parent_type:
+                self.cell_types[name] = deepcopy(self.cell_types[parent_type])
+            else:
+                self._create_cell_type_structure(name, None)
+                if 'default' not in order:
+                    phenotype = self.cell_types[name]['phenotype']
+                    for field in ('attack_rates', 'live_phagocytosis_rates', 'fusion_rates'):
+                        phenotype['cell_interactions'][field].pop('default', None)
+                    phenotype['cell_transformations']['transformation_rates'].pop('default', None)
+                    phenotype['mechanics']['cell_adhesion_affinities'].pop('default', None)
+            data = self.cell_types[name]
+            if implicit_parent and not self._config.options.options.get('legacy_cell_defaults_copy', False):
+                self._reset_implicit_default(data['phenotype'])
+            if previous is None:
+                # The native reader explicitly clears the cloned solver if omitted.
+                phenotype_node = cell_def.find('phenotype')
+                if phenotype_node is None or phenotype_node.find('intracellular') is None:
+                    data['phenotype'].pop('intracellular', None)
+            data.update(name=name, parent_type=parent_type or data.get('parent_type', 'default'))
+            data['ID'] = identities[name]
             # Parse phenotype
             phenotype_elem = cell_def.find('phenotype')
             if phenotype_elem is not None:
-                self._parse_phenotype(name, phenotype_elem)
+                self._parse_phenotype(name, phenotype_elem, partial=previous is not None, inherited=bool(parent_type))
             
             # Parse custom data
             custom_data_elem = cell_def.find('custom_data')
@@ -1304,13 +1376,45 @@ class CellTypeModule(BaseModule):
                     self.cell_types[name]['initial_parameter_distributions'],
                     distributions_elem,
                 )
+            resolving.remove(name)
+            resolved.add(name)
+
+        for name in incoming:
+            resolve(name)
+        self.cell_types = {name: self.cell_types[name] for name in order}
+        ids = [data['ID'] for data in self.cell_types.values()]
+        if len(ids) != len(set(ids)):
+            raise ValueError('Cell IDs must be unique')
     
     def _create_cell_type_structure(self, name: str, parent_type: Optional[str]) -> None:
         """Create the basic cell type data structure."""
         # Use existing add_cell_type method which handles templates and structure
-        self.add_cell_type(name, parent_type or "default", "default")
+        self.add_cell_type(name, parent_type or name, "default")
     
-    def _parse_phenotype(self, cell_name: str, phenotype_elem: ET.Element) -> None:
+    @staticmethod
+    def _reset_implicit_default(phenotype):
+        """PhysiCell 1.14.2 default-copy bugfix, before child overrides."""
+        motility = phenotype['motility']
+        motility['enabled'] = False
+        for mode in ('chemotaxis', 'advanced_chemotaxis'):
+            motility.setdefault(mode, {})['enabled'] = False
+        sensitivities = motility['advanced_chemotaxis'].get('chemotactic_sensitivities', {})
+        for target in sensitivities:
+            sensitivities[target] = 0.0
+        for record in phenotype['secretion'].values():
+            for field in ('secretion_rate', 'secretion_target', 'uptake_rate', 'net_export_rate'):
+                record[field] = 0.0
+        interactions = phenotype['cell_interactions']
+        for field in ('apoptotic_phagocytosis_rate', 'necrotic_phagocytosis_rate', 'other_dead_phagocytosis_rate'):
+            interactions[field] = 0.0
+        interactions['attack_damage_rate'] = 1.0
+        interactions.pop('legacy_parameters', None)
+        for field in ('live_phagocytosis_rates', 'attack_rates', 'fusion_rates'):
+            interactions[field] = dict.fromkeys(interactions.get(field, {}), 0.0)
+        transformations = phenotype['cell_transformations']
+        transformations['transformation_rates'] = dict.fromkeys(transformations.get('transformation_rates', {}), 0.0)
+
+    def _parse_phenotype(self, cell_name: str, phenotype_elem: ET.Element, partial: bool = False, inherited: bool = False) -> None:
         """Parse phenotype section for a cell type."""
         cell_data = self.cell_types[cell_name]
         phenotype = cell_data['phenotype']
@@ -1318,7 +1422,7 @@ class CellTypeModule(BaseModule):
         # Parse cycle
         cycle_elem = phenotype_elem.find('cycle')
         if cycle_elem is not None:
-            self._parse_cycle(phenotype['cycle'], cycle_elem)
+            self._parse_cycle(phenotype['cycle'], cycle_elem, overlay=partial or inherited)
         
         # Parse death 
         death_elem = phenotype_elem.find('death')
@@ -1348,7 +1452,7 @@ class CellTypeModule(BaseModule):
         # Parse cell-cell interactions (phagocytosis, attack, fusion rates)
         interactions_elem = phenotype_elem.find('cell_interactions')
         if interactions_elem is not None:
-            self._parse_cell_interactions(phenotype['cell_interactions'], interactions_elem)
+            self._parse_cell_interactions(phenotype['cell_interactions'], interactions_elem, partial=partial)
 
         # Parse cell transformations (state-transition rates)
         transformations_elem = phenotype_elem.find('cell_transformations')
@@ -1363,9 +1467,12 @@ class CellTypeModule(BaseModule):
         # Parse intracellular (PhysiBOSS)
         intracellular_elem = phenotype_elem.find('intracellular')
         if intracellular_elem is not None:
-            self._parse_intracellular(phenotype, intracellular_elem)
+            self._parse_intracellular(phenotype, intracellular_elem, partial=partial)
+        molecular = phenotype_elem.find('molecular')
+        if molecular is not None:
+            phenotype['molecular'] = deepcopy(molecular)
     
-    def _parse_cycle(self, cycle_data: Dict[str, Any], cycle_elem: ET.Element) -> None:
+    def _parse_cycle(self, cycle_data: Dict[str, Any], cycle_elem: ET.Element, overlay: bool = False) -> None:
         """Parse cycle model and parameters."""
         # XML stores model identity as attributes; older files may use <model>.
         model_name = cycle_elem.findtext('model')
@@ -1378,7 +1485,8 @@ class CellTypeModule(BaseModule):
                                or (code is None and model['name'] == name)), None)
         if model_name:
             model_name = model_name.strip()
-            if model_name in models:
+            if model_name in models and cycle_data.get('model') != model_name:
+                overlay = False
                 cycle_data.clear()
                 cycle_data.update(config_loader.get_cycle_model(model_name))
             cycle_data['model'] = model_name
@@ -1393,35 +1501,38 @@ class CellTypeModule(BaseModule):
 
         rates_elem = cycle_elem.find('phase_transition_rates')
         if rates_elem is not None:
+            previous_rates = cycle_data.get('transition_rates', []) if overlay and 'phase_durations' not in cycle_data else []
+            rates = {(row['from'], row['to']): deepcopy(row) for row in previous_rates}
             cycle_data.pop('phase_durations', None)
             cycle_data.pop('phase_transition_rates', None)
-            cycle_data['transition_rates'] = []
             for rate in rates_elem.findall('rate'):
                 try:
-                    cycle_data['transition_rates'].append({
+                    rates[(int(rate.get('start_index', 0)), int(rate.get('end_index', 0)))] = {
                         'from': int(rate.get('start_index', 0)),
                         'to': int(rate.get('end_index', 0)),
                         'rate': float(rate.text.strip()) if rate.text and rate.text.strip() else 0.0,
                         'fixed_duration': rate.get('fixed_duration', 'false').lower() == 'true'
-                    })
+                    }
                 except (ValueError, AttributeError):
                     # Retain the loader's tolerance for malformed legacy rates.
                     pass
+            cycle_data['transition_rates'] = list(rates.values())
         else:
             durations_elem = cycle_elem.find('phase_durations')
             if durations_elem is not None:
                 cycle_data['transition_rates'] = []
                 cycle_data.pop('phase_transition_rates', None)
-                cycle_data['phase_durations'] = []
+                durations = {row['index']: deepcopy(row) for row in (cycle_data.get('phase_durations', []) if overlay else [])}
                 for duration in durations_elem.findall('duration'):
                     try:
-                        cycle_data['phase_durations'].append({
+                        durations[int(duration.get('index', 0))] = {
                             'index': int(duration.get('index', 0)),
                             'duration': float(duration.text),
                             'fixed_duration': duration.get('fixed_duration', 'false').lower() == 'true'
-                        })
+                        }
                     except (ValueError, TypeError):
                         pass
+                cycle_data['phase_durations'] = list(durations.values())
 
     def _parse_death(self, death_data: Dict[str, Any], death_elem: ET.Element) -> None:
         """Parse death model parameters."""
@@ -1457,6 +1568,16 @@ class CellTypeModule(BaseModule):
                                 death_data[model_name][param_name] = value
                 
                 # Parse phase durations
+                rates = model_elem.find('phase_transition_rates')
+                if rates is not None:
+                    death_data[model_name].pop('phase_durations', None)
+                    death_data[model_name]['phase_transition_rates'] = [
+                        {'start_index': int(element.get('start_index')),
+                         'end_index': int(element.get('end_index')),
+                         'rate': float(element.text),
+                         'fixed_duration': element.get('fixed_duration', 'false').lower() in ('true', '1')}
+                        for element in rates.findall('rate')
+                    ]
                 phase_elem = model_elem.find('phase_durations')
                 if phase_elem is not None:
                     durations = []
@@ -1473,6 +1594,7 @@ class CellTypeModule(BaseModule):
                         except ValueError:
                             pass
                     if durations:
+                        death_data[model_name].pop('phase_transition_rates', None)
                         death_data[model_name]['phase_durations'] = durations
     
     def _parse_volume(self, volume_data: Dict[str, Any], volume_elem: ET.Element) -> None:
@@ -1490,6 +1612,8 @@ class CellTypeModule(BaseModule):
         # Define which fields are simple numeric values vs complex structures
         simple_numeric_fields = {
             'cell_cell_adhesion_strength',
+            'cell_BM_adhesion_strength',
+            'cell_BM_repulsion_strength',
             'cell_cell_repulsion_strength', 
             'relative_maximum_adhesion_distance',
             'attachment_elastic_constant',
@@ -1499,7 +1623,7 @@ class CellTypeModule(BaseModule):
         }
         
         for child in mechanics_elem:
-            if child.tag in mechanics_data and child.text and child.text.strip():
+            if child.tag in simple_numeric_fields and child.text and child.text.strip():
                 # Only try to parse as float if it's a known simple numeric field
                 if child.tag in simple_numeric_fields:
                     try:
@@ -1507,10 +1631,22 @@ class CellTypeModule(BaseModule):
                     except ValueError:
                         # Skip invalid numeric values
                         pass
-            elif child.tag in ['cell_adhesion_affinities', 'options']:
-                # Skip complex structure fields that only contain whitespace
-                # These would need special parsing logic
-                pass
+        affinities = mechanics_elem.find('cell_adhesion_affinities')
+        if affinities is not None:
+            mechanics_data.setdefault('cell_adhesion_affinities', {}).update({
+                element.get('name'): float(element.text)
+                for element in affinities.findall('cell_adhesion_affinity')
+            })
+        options = mechanics_elem.find('options')
+        if options is not None:
+            for element in options:
+                if element.get('enabled') is not None:
+                    mechanics_data['options'][element.tag] = {
+                        'enabled': self._safe_get_attrib(element, 'enabled', False, bool),
+                        'value': float(element.text),
+                    }
+                elif element.text:
+                    mechanics_data['options'][element.tag] = element.text.strip().lower() in ('true', '1', 'yes')
     
     def _parse_motility(self, motility_data: Dict[str, Any], motility_elem: ET.Element) -> None:
         """Parse motility parameters."""
@@ -1524,6 +1660,30 @@ class CellTypeModule(BaseModule):
                 except ValueError:
                     # Skip invalid values
                     pass
+        options = motility_elem.find('options')
+        if options is None:
+            return
+        for field in ('enabled', 'use_2D'):
+            if options.find(field) is not None:
+                motility_data[field] = self._safe_get_text(options, field, False, bool)
+        chemotaxis = options.find('chemotaxis')
+        if chemotaxis is not None:
+            data = motility_data.setdefault('chemotaxis', {})
+            for field, value_type in (('enabled', bool), ('substrate', str), ('direction', int)):
+                if chemotaxis.find(field) is not None:
+                    data[field] = self._safe_get_text(chemotaxis, field, data.get(field), value_type)
+        advanced = options.find('advanced_chemotaxis')
+        if advanced is not None:
+            data = motility_data.setdefault('advanced_chemotaxis', {})
+            for field in ('enabled', 'normalize_each_gradient'):
+                if advanced.find(field) is not None:
+                    data[field] = self._safe_get_text(advanced, field, False, bool)
+            sensitivities = advanced.find('chemotactic_sensitivities')
+            if sensitivities is not None:
+                data.setdefault('chemotactic_sensitivities', {}).update({
+                    element.get('substrate'): float(element.text)
+                    for element in sensitivities.findall('chemotactic_sensitivity')
+                })
     
     def _parse_secretion(self, secretion_data: Dict[str, Any], secretion_elem: ET.Element) -> None:
         """Parse secretion parameters."""
@@ -1531,7 +1691,9 @@ class CellTypeModule(BaseModule):
         for substrate_elem in secretion_elem.findall('substrate'):
             substrate_name = substrate_elem.get('name')
             if substrate_name:
-                substrate_data = {}
+                substrate_data = dict(secretion_rate=0.0, secretion_target=1.0,
+                                      uptake_rate=0.0, net_export_rate=0.0)
+                substrate_data.update(deepcopy(secretion_data.get(substrate_name, {})))
                 
                 for param in substrate_elem:
                     if param.text and param.text.strip():
@@ -1541,15 +1703,39 @@ class CellTypeModule(BaseModule):
                             # Skip invalid numeric values
                             pass
                 
+                # Resolve the incoming legacy alias before inherited/default targets.
+                legacy_target = substrate_elem.find('saturation_density')
+                if substrate_elem.find('secretion_target') is None and legacy_target is not None:
+                    try:
+                        substrate_data['secretion_target'] = float(legacy_target.text)
+                    except (TypeError, ValueError):
+                        pass
+
                 if substrate_data:  # Only add if we have valid data
                     secretion_data[substrate_name] = substrate_data
 
-    def _parse_cell_interactions(self, interactions_data: Dict[str, Any], interactions_elem: ET.Element) -> None:
+    def _parse_cell_interactions(self, interactions_data: Dict[str, Any], interactions_elem: ET.Element, partial: bool = False) -> None:
         """Parse cell-cell interaction parameters (phagocytosis, attack, fusion).
 
         Reverses ``_add_cell_interactions_xml``. Fields not present in the XML
         retain their template defaults in ``interactions_data``.
         """
+        for field in ('dead_phagocytosis_rate', 'damage_rate'):
+            element = interactions_elem.find(field)
+            if element is not None and element.text:
+                interactions_data.setdefault('legacy_parameters', {})[field] = float(element.text)
+        legacy_dead = interactions_elem.find('dead_phagocytosis_rate')
+        if legacy_dead is not None or not partial:
+            # PhysiCell 1.14.2 initializes all three rates from the old field,
+            # then applies any explicit modern overrides. Do not let template
+            # zeros override a nonzero imported legacy rate on standard export.
+            for field in ('apoptotic_phagocytosis_rate', 'necrotic_phagocytosis_rate',
+                          'other_dead_phagocytosis_rate'):
+                interactions_data[field] = float(legacy_dead.text) if legacy_dead is not None else 0.0
+        if not partial:
+            # Native reads these two scalars unconditionally, even when absent.
+            for field in ('attack_damage_rate', 'attack_duration'):
+                interactions_data[field] = 0.0
         # Scalar phagocytosis / attack rates
         scalar_fields = (
             'apoptotic_phagocytosis_rate',
@@ -1577,8 +1763,7 @@ class CellTypeModule(BaseModule):
             container = interactions_elem.find(container_tag)
             if container is None:
                 continue
-            # Reset to empty so template-default entries (e.g. 'default') don't linger
-            interactions_data[container_tag] = {}
+            interactions_data.setdefault(container_tag, {})
             for rate_elem in container.findall(child_tag):
                 target_name = rate_elem.get('name')
                 if target_name and rate_elem.text and rate_elem.text.strip():
@@ -1597,8 +1782,7 @@ class CellTypeModule(BaseModule):
         rates_elem = transformations_elem.find('transformation_rates')
         if rates_elem is None:
             return
-        # Reset to empty so template-default entries (e.g. 'default') don't linger
-        transformations_data['transformation_rates'] = {}
+        transformations_data.setdefault('transformation_rates', {})
         for rate_elem in rates_elem.findall('transformation_rate'):
             target_name = rate_elem.get('name')
             if target_name and rate_elem.text and rate_elem.text.strip():
@@ -1716,8 +1900,8 @@ class CellTypeModule(BaseModule):
         except ValueError:
             return text
     
-    def _parse_intracellular(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element) -> None:
-        """Parse intracellular/PhysiBOSS model configuration."""
+    def _parse_intracellular(self, phenotype_data: Dict[str, Any], intracellular_elem: ET.Element, partial: bool = False) -> None:
+        """Parse the MaBoSS backend's own XML shape."""
         intracellular_data = {
             'type': intracellular_elem.get('type', 'maboss'),
             'bnd_filename': '',
@@ -1728,6 +1912,12 @@ class CellTypeModule(BaseModule):
                 'outputs': []
             }
         }
+        previous = phenotype_data.get('intracellular', {})
+        if partial and previous.get('type') == 'maboss':
+            intracellular_data.update(deepcopy(previous))
+            intracellular_data.setdefault('mapping', {})
+            intracellular_data['mapping'].setdefault('inputs', [])
+            intracellular_data['mapping'].setdefault('outputs', [])
         
         # Parse file references
         bnd_elem = intracellular_elem.find('bnd_filename')
@@ -1742,10 +1932,19 @@ class CellTypeModule(BaseModule):
         settings_elem = intracellular_elem.find('settings')
         if settings_elem is not None:
             self._parse_intracellular_settings(intracellular_data['settings'], settings_elem)
+
+        initial_values = intracellular_elem.find('initial_values')
+        if initial_values is not None:
+            holder = ET.Element('settings')
+            holder.append(deepcopy(initial_values))
+            self._parse_intracellular_settings(intracellular_data['settings'], holder)
+        if 'initial_values' in intracellular_data['settings']:
+            intracellular_data['initial_values'] = intracellular_data['settings'].pop('initial_values')
         
         # Parse mapping
         mapping_elem = intracellular_elem.find('mapping')
         if mapping_elem is not None:
+            intracellular_data['mapping'] = {'inputs': [], 'outputs': []}
             self._parse_intracellular_mapping(intracellular_data['mapping'], mapping_elem)
         
         # Store in phenotype
@@ -1758,17 +1957,32 @@ class CellTypeModule(BaseModule):
             if child.tag == 'time_stochasticity':
                 self._config.physiboss._validate_nonnegative_setting(child.text, child.tag)
                 settings_data[child.tag] = float(child.text)
-            elif child.tag in ['intracellular_dt', 'scaling', 'start_time']:
+            elif child.tag in ['intracellular_dt', 'scaling', 'start_time', 'time_tick']:
                 if child.text and child.text.strip():
                     try:
                         settings_data[child.tag] = float(child.text.strip())
                     except ValueError:
                         settings_data[child.tag] = child.text.strip()
+            elif child.tag == 'discrete_time':
+                settings_data['discrete_time'] = (child.text or '').strip().lower() in ('true', '1', 'yes')
+            elif child.tag == 'parameters':
+                parameters = {}
+                for parameter in child.findall('parameter'):
+                    name = parameter.get('intracellular_name', parameter.get('name'))
+                    if name is None:
+                        raise ValueError('MaBoSS parameter requires intracellular_name or legacy name')
+                    parameters[name] = float(parameter.text)
+                settings_data['parameters'] = parameters
             elif child.tag == 'inheritance':
                 # Parse inheritance settings
                 inheritance_data = {}
                 if child.get('global'):
                     inheritance_data['global'] = child.get('global').lower() == 'true'
+                inheritance_data['nodes'] = [
+                    {'intracellular_name': node.get('intracellular_name'),
+                     'value': (node.text or '').strip().lower() in ('true', '1', 'yes')}
+                    for node in child.findall('inherit_node')
+                ]
                 settings_data['inheritance'] = inheritance_data
             elif child.tag == 'mutations':
                 # Parse mutations
@@ -1863,7 +2077,7 @@ class CellTypeModule(BaseModule):
     
     def get_cell_types(self) -> Dict[str, Dict[str, Any]]:
         """Get all cell types."""
-        return self.cell_types.copy()
+        return deepcopy(self.cell_types)
     
     def cell_type_exists(self, cell_type: str) -> bool:
         """Check if a cell type exists."""

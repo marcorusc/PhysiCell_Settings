@@ -12,7 +12,7 @@ __email__ = "m.ruscone94@gmail.com"
 
 from .config_builder_modular import PhysiCellConfig
 __license__ = "GPL-3.0"
-__url__ = "https://github.com/mruscone/PhysiCell_Settings"
+__url__ = "https://github.com/marcorusc/PhysiCell_Settings"
 
 __all__ = ["PhysiCellConfig"]
 

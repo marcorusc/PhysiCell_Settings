@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Emit the native default cell first without renumbering other cells or changing
+  stored order, preserving interaction target indices in PhysiCell.
+- Clear obsolete cycle durations when selecting rates through Python edits.
+- Preserve explicit MaBoSS parameters, legacy parameter identifiers and discrete
+  time settings through full imports, partial edits and repeated exports.
+- Reset complete MaBoSS imports to native solver defaults while preserving
+  omitted fields in intentional patches; diagnose missing model filenames.
+- Export Boolean MaBoSS mutations and initial node values numerically.
+- Preserve untouched cycle links/durations, legacy secretion targets and native
+  default-cell identities during imports and partial edits.
+- Protect all native substrate signal and secretion-target aliases on removal,
+  with diagnostics identifying the referring cell and field.
+- Preserve explicit interaction rates targeting `default`, nested motility and
+  mechanics options, PhysiBoSS initial values and inheritance, cell IDs and
+  inherited phenotype values, external microenvironment files, and zero diffusion.
+- Make imports transactional and XML export free of source-state mutations;
+  deep copies retain in-memory CSV rules. Merge named cells/substrates by name.
+- Keep substrate IDs unique and guard removal of referenced substrates.
+- Reject nonfinite numeric settings, return rule-name diagnostics, and validate
+  CSV rows before changing in-memory rules.
+- Repair the installed validation command, README examples, project links, and
+  MkDocs dependency configuration.
+- Preserve zero death transition rates, basement-membrane mechanics, legacy
+  interaction fields, molecular XML, and separate boundary concentration units
+  when reconstructing the upstream ODE energy example.
+- Keep effective legacy phagocytosis rates when standard export adds modern
+  interaction fields, with explicit modern values taking precedence.
+
+### Compatibility
+- Export materializes inherited phenotype values and keeps imported cell IDs.
+- Getter results for cells and rules are independent copies.
+
+
 All notable changes to the PhysiCell Configuration Builder will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),

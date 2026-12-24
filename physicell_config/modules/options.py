@@ -95,6 +95,10 @@ class OptionsModule(BaseModule):
         self._create_element(options_elem, "legacy_random_points_on_sphere_in_divide", 
                           str(self.options['legacy_random_points_on_sphere_in_divide']).lower())
         
+        if 'legacy_cell_defaults_copy' in self.options:
+            self._create_element(options_elem, 'legacy_cell_defaults_copy',
+                                 str(self.options['legacy_cell_defaults_copy']).lower())
+
         # Virtual wall
         self._create_element(options_elem, "virtual_wall_at_domain_edge", 
                           str(self.options['virtual_wall_at_domain_edge']).lower())
@@ -116,6 +120,10 @@ class OptionsModule(BaseModule):
         if xml_element is None:
             return
             
+        legacy_copy = xml_element.find('legacy_cell_defaults_copy')
+        if legacy_copy is not None and legacy_copy.text:
+            self.options['legacy_cell_defaults_copy'] = self._parse_bool(legacy_copy.text)
+
         # Parse boolean options
         legacy_elem = xml_element.find('legacy_random_points_on_sphere_in_divide')
         if legacy_elem is not None and legacy_elem.text:

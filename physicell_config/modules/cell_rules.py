@@ -10,6 +10,8 @@ from typing import Dict, Any, List, Optional, Tuple, TYPE_CHECKING
 import xml.etree.ElementTree as ET
 import csv
 import os
+import math
+from copy import deepcopy
 from .base import BaseModule
 from ..config.embedded_signals_behaviors import get_signals_behaviors
 
@@ -72,12 +74,12 @@ class CellRulesModule(BaseModule):
             The :class:`~physicell_config.config_builder_modular.PhysiCellConfig`
             instance to read cell types and substrates from.
         """
-        if hasattr(config, 'cell_types') and config.cell_types.cell_types:
+        if hasattr(config, 'cell_types'):
             self._signals_behaviors['context']['cell_types'] = list(
                 config.cell_types.cell_types.keys()
             )
 
-        if hasattr(config, 'substrates') and config.substrates.substrates:
+        if hasattr(config, 'substrates'):
             self._signals_behaviors['context']['substrates'] = list(
                 config.substrates.substrates.keys()
             )
@@ -175,7 +177,7 @@ class CellRulesModule(BaseModule):
                 return True
 
         if signal_name.startswith('custom:'):
-            var_name = signal_name[7:]
+            var_name = signal_name[len('custom:'):].strip()
             if var_name in context['custom_variables']:
                 return True
 
@@ -219,7 +221,7 @@ class CellRulesModule(BaseModule):
                 return True
 
         if behavior_name.startswith('custom:'):
-            var_name = behavior_name[7:]
+            var_name = behavior_name[len('custom:'):].strip()
             if var_name in context['custom_variables']:
                 return True
 
@@ -235,11 +237,13 @@ class CellRulesModule(BaseModule):
         half_max: float,
         hill_power: float,
         apply_to_dead: int,
-    ) -> None:
+        emit_warnings: bool = True,
+    ) -> List[str]:
         """Validate rule parameters, raising ``ValueError`` on hard failures
         and printing warnings for soft (registry) mismatches.
         """
         valid_directions = self._signals_behaviors.get('directions', ['increases', 'decreases'])
+        self.update_context_from_config(self._config)
         if direction not in valid_directions:
             raise ValueError(
                 f"Invalid direction '{direction}'. Must be one of: {valid_directions}"
@@ -251,30 +255,37 @@ class CellRulesModule(BaseModule):
             )
 
         try:
-            float(saturation_value)
-            float(half_max)
-            float(hill_power)
-        except (ValueError, TypeError):
-            raise ValueError("saturation_value, half_max, and hill_power must be numeric")
+            values = [float(value) for value in (saturation_value, half_max, hill_power)]
+        except (ValueError, TypeError, OverflowError):
+            raise ValueError("saturation_value, half_max, and hill_power must be finite numbers")
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("saturation_value, half_max, and hill_power must be finite numbers")
+        if values[1] < 0 or values[2] <= 0:
+            raise ValueError('half_max must be non-negative and hill_power must be positive')
 
+        messages = []
         if not self._is_valid_context_signal(signal):
-            print(
+            messages.append(
                 f"Warning: Signal '{signal}' not recognised. "
                 "Make sure it is a valid PhysiCell signal or matches your context."
             )
 
         if not self._is_valid_context_behavior(behavior):
-            print(
+            messages.append(
                 f"Warning: Behavior '{behavior}' not recognised. "
                 "Make sure it is a valid PhysiCell behavior or matches your context."
             )
 
         available_cell_types = self._signals_behaviors['context']['cell_types']
         if available_cell_types and cell_type not in available_cell_types:
-            print(
+            messages.append(
                 f"Warning: Cell type '{cell_type}' not found in current context. "
                 f"Available: {available_cell_types}"
             )
+        if emit_warnings:
+            for message in messages:
+                print(message)
+        return messages
 
     # ------------------------------------------------------------------
     # Ruleset management (XML side)
@@ -371,6 +382,7 @@ class CellRulesModule(BaseModule):
             Path to the CSV file.
         """
         try:
+            pending = []
             with open(filename, 'r', newline='') as csvfile:
                 reader = csv.reader(csvfile)
                 for row in reader:
@@ -390,7 +402,9 @@ class CellRulesModule(BaseModule):
                         'hill_power': float(row[6]),
                         'apply_to_dead': int(row[7])
                     }
-                    self.rules.append(rule)
+                    self._validate_rule(**rule, emit_warnings=False)
+                    pending.append(rule)
+            self.rules.extend(pending)
         except FileNotFoundError:
             raise FileNotFoundError(f"Rules file '{filename}' not found")
         except ValueError:
@@ -482,11 +496,13 @@ class CellRulesModule(BaseModule):
         messages: List[str] = []
         for i, rule in enumerate(self.rules):
             try:
-                self._validate_rule(
+                warnings = self._validate_rule(
                     rule['cell_type'], rule['signal'], rule['direction'],
                     rule['behavior'], rule['saturation_value'],
                     rule['half_max'], rule['hill_power'], rule['apply_to_dead'],
+                    emit_warnings=False,
                 )
+                messages.extend(f"Rule {i}: {message}" for message in warnings)
             except ValueError as exc:
                 messages.append(f"Rule {i}: {exc}")
         return messages
@@ -649,11 +665,11 @@ class CellRulesModule(BaseModule):
     
     def get_rules(self) -> List[Dict[str, Any]]:
         """Return a copy of all stored rule dictionaries."""
-        return self.rules.copy()
+        return deepcopy(self.rules)
     
     def get_rulesets(self) -> Dict[str, Dict[str, Any]]:
         """Return a copy of the registered rulesets."""
-        return self.rulesets.copy()
+        return deepcopy(self.rulesets)
     
     def clear_rules(self) -> None:
         """Remove every rule from the internal list."""
