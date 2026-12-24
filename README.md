@@ -52,7 +52,9 @@ config.save_xml("edited_settings.xml")
 Imports are transactional: failure leaves the existing configuration intact.
 `copy()` retains in-memory rules, and XML generation leaves the source model
 unchanged. Imported cell IDs stay stable; inherited phenotypes are materialized
-on export. `merge=True` overlays incoming named cell/substrate entries while
+on export. Complete imports follow PhysiCell's implicit-default resets and
+clear omitted intracellular blocks; explicit parent inheritance and
+`legacy_cell_defaults_copy` follow native semantics. `merge=True` overlays incoming named cell/substrate entries while
 preserving entries absent from the import.
 
 ## PhysiBoSS
@@ -97,7 +99,9 @@ warnings = config.roadrunner.compatibility_warnings()
 
 Each cell type has one intracellular backend. Different cell types may use
 MaBoSS and RoadRunner in the same settings file. Replacing an existing backend
-must be explicit.
+requires `replace=True`, including MaBoSS-to-MaBoSS replacement. For mixed
+backends, use a model-free default cell: native cross-backend inheritance is
+unsafe in the pinned reader and generates compatibility warnings.
 
 The XML format targets **PhysiCell 1.14.2 / Studio 2.48.0**. In the inspected
 PhysiCell addon, the XML intracellular timestep is ignored and integration uses
@@ -142,7 +146,10 @@ python -m pytest -q tests
 inspection is explicit. Standard-library SBML checks inspect structure and
 species references; full solver loading requires the optional extra.
 
+The [upstream ODE energy regression](docs/ode-energy-equivalence.md) reconstructs
+the complete released example through Python and provides an opt-in native
+runner and manual CI workflow to compare its full simulation trajectory.
 
 See [contribution guidance](CONTRIBUTING.md) and the [API reference](docs/api_reference.md).
-Published distribution and runtime metadata currently identify the license as
-GPLv3; see [LICENSE](LICENSE).
+Published distribution and runtime metadata identify the license as GPLv3;
+see [LICENSE](LICENSE).

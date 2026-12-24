@@ -129,7 +129,9 @@ The settings format follows the pinned **PhysiCell 1.14.2** and **Studio 2.48.0*
 sources:
 [PhysiCell reader](https://github.com/MathCancer/PhysiCell/blob/dbd3499250141b27600e91e501c54c46f68f2763/addons/libRoadrunner/src/librr_intracellular.cpp)
 and [Studio SBML editor](https://github.com/PhysiCell-Tools/PhysiCell-Studio/tree/50ba014ef6ec3f39e6e12493a0abe255298b2b30/bin). The current checks do not
-constitute a Studio GUI integration test. Full native example equivalence
+constitute a Studio GUI integration test. See the
+[ODE energy example](ode-energy-equivalence.md) for settings construction and
+native regression instructions. Full native example equivalence
 is covered separately by the next layer of this review stack.
 
 | Component | Compatibility target |

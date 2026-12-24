@@ -43,6 +43,7 @@ from .modules.options import OptionsModule
 from .modules.initial_conditions import InitialConditionsModule
 from .modules.save_options import SaveOptionsModule
 from .xml_loader import XMLLoader
+from .xml_layout import capture_layout, apply_layout
 
 
 class PhysiCellConfig:
@@ -67,6 +68,8 @@ class PhysiCellConfig:
         self.initial_conditions = InitialConditionsModule(self)
         self.save_options = SaveOptionsModule(self)
         self.xml_attributes = {'version': 'devel-version'}
+        self._xml_layout = None
+        self._element_attributes = []
 
         # User parameters (automatically include PhysiCell standard parameters)
         self.user_parameters = {}
@@ -86,7 +89,19 @@ class PhysiCellConfig:
         """Set the order of top-level XML elements."""
         self.xml_order = order
 
+    def use_xml_layout(self, template) -> None:
+        """Select an existing XML shape/order without importing model values.
 
+        Only tags, identifying attributes, attribute names, and child order
+        are retained. Values always come from this configuration. Extra default
+        nodes/attributes are omitted; missing required generated data raises an
+        error. Pass ``None`` to return to the standard complete output format.
+        """
+        self._xml_layout = None if template is None else capture_layout(template)
+
+    def set_element_attributes(self, xpath: str, attributes: Dict[str, str]) -> None:
+        """Explicitly configure XML metadata for matching generated elements."""
+        self._element_attributes.append((xpath, dict(attributes)))
     
     @classmethod
     def from_xml(cls, filename: Union[str, Path]) -> 'PhysiCellConfig':
@@ -362,6 +377,25 @@ class PhysiCellConfig:
             elif section == 'user_parameters':
                 self._add_user_parameters(root)
         
+        for xpath, attributes in self._element_attributes:
+            elements = root.findall(xpath)
+            if not elements:
+                raise ValueError(f'No generated XML element matches {xpath!r}')
+            for element in elements:
+                element.attrib.update(attributes)
+        if self._xml_layout is not None:
+            root = apply_layout(root, self._xml_layout)
+
+        # Check the final shape: layouts/attribute selection must not undo native ordering.
+        cells = root.findall('./cell_definitions/cell_definition')
+        defaults = [cell for cell in cells if cell.get('name') == 'default' or cell.get('ID') == '0']
+        if len(defaults) > 1:
+            raise ValueError('Final XML has ambiguous native default cells')
+        if defaults and cells[0] is not defaults[0]:
+            raise ValueError("Final XML must emit the native default cell '%s' first; adjust the XML layout" % defaults[0].get('name'))
+
+        self.roadrunner.check_emitted_maps(root)
+
         # Convert to pretty XML string
         rough_string = ET.tostring(root, 'unicode')
         reparsed = minidom.parseString(rough_string)

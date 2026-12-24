@@ -1,8 +1,28 @@
 # Changelog
 
+All notable changes to the PhysiCell Configuration Builder will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## Unreleased
 
 ### Fixed
+- Require distinct directories and execution IDs for all five native runs;
+  handle oversized manifest times through the failure-report path.
+- Check native default ordering and RoadRunner mapping inheritance after final
+  XML layout selection, preventing unsafe order and species substitutions.
+- Compare native runtime asset inventories recursively in both directions and
+  require referenced SBML assets before claiming verified reuse.
+- Reject malformed run-manifest schemas and atomically replace stale success
+  reports with descriptive verification failures.
+- Match native default inheritance and omitted-solver behavior; preserve partial
+  secretion and named target edits, reserve retained IDs, and guard dependencies.
+- Merge inherited RoadRunner maps, reject unsafe underscore phenotype tokens,
+  warn about mixed-backend inheritance, and require explicit model replacement.
+- Identify PhysiBoSS layout mappings by both endpoints and bind native reuse to
+  execution-time manifests. Deterministic acceptance uses the one-thread pair.
+- Run legacy-interpreter publication tests on Ubuntu 24.04.
 - Reject RoadRunner exports whose flattened default would silently add omitted
   child mappings; validate effective mappings against the child's SBML asset.
 - Diagnose missing species on child map overrides without inheriting the
@@ -42,21 +62,19 @@
   authoring/export using RoadRunner's existing API through the `sbml` extra.
 - Initial/current-state export control, a runnable example, pinned upstream
   settings fixture, and regression/numerical/package checks.
+- Complete Python construction of the upstream ODE energy example, explicit
+  XML layout selection, and an opt-in full-duration native comparison runner
+  with an unchanged-settings repeat control.
 
 ### Compatibility
 - Export materializes inherited phenotype values and keeps imported cell IDs.
 - Getter results for cells and rules are independent copies.
-- RoadRunner settings follow PhysiCell 1.14.2 / Studio 2.48.0. The addon
-  ignores the XML timestep and requires project-specific coupling.
-  Full native example and Studio interoperability checks remain separate.
+- RoadRunner settings follow PhysiCell 1.14.2 / Studio 2.48.0. The complete
+  upstream ODE energy example reproduces all 186 settings elements and matches
+  every saved native state in a full one-thread simulation pair. Unchanged
+  ten-thread repeats vary. Studio GUI interoperability remains untested. The
+  pinned addon ignores the XML timestep and requires project-specific coupling.
 
-
-All notable changes to the PhysiCell Configuration Builder will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [Unreleased]
 
 ## [0.6.3] - 2026-10-21
 
@@ -345,4 +363,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to contribute to this 
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Distribution metadata identifies this project as GPLv3; see [LICENSE](LICENSE).

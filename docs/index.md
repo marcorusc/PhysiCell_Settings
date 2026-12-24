@@ -20,3 +20,6 @@ For SBML see [RoadRunner configuration and authoring](SBML.md). The
 
 See [runtime compatibility](SBML.md#runtime-compatibility-boundaries) for the
 supported XML formats and PhysiCell addon requirements.
+
+The [ODE energy example](ode-energy-equivalence.md) reconstructs a released
+PhysiCell intracellular model and explains how to compare native simulations.

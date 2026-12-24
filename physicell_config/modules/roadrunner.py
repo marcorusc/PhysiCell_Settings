@@ -208,6 +208,33 @@ class RoadRunnerModule(BaseModule):
         for child in model.get('extra_xml', []):
             element.append(deepcopy(child))
 
+    def check_emitted_maps(self, root):
+        """Reject inherited substitutions introduced by the final XML selection."""
+        cells = root.findall('./cell_definitions/cell_definition')
+        default = next((node for node in cells if node.get('name') == 'default' or node.get('ID') == '0'), None)
+        parent = default.find("phenotype/intracellular[@type='roadrunner']") if default is not None else None
+        if parent is None:
+            return
+        inherited = [dict(node.attrib) for node in parent.findall('map')]
+        for cell in cells:
+            if cell is default:
+                continue
+            emitted = cell.find("phenotype/intracellular[@type='roadrunner']")
+            if emitted is None:
+                continue
+            name = cell.get('name')
+            intended = {self._map_identity(item): item.get('sbml_species')
+                        for item in self._model(name)['maps']}
+            explicit = {self._map_identity(node.attrib) for node in emitted.findall('map')}
+            for mapping in inherited:
+                target = self._map_identity(mapping)
+                if target is not None and target not in explicit and intended.get(target) != mapping.get('sbml_species'):
+                    raise ValueError(
+                        f"XML layout changes cell '{name}' model '{self._model(name)['sbml_filename']}' "
+                        f"mapping {target!r}: expected species '{intended.get(target)}', but emitted XML "
+                        f"inherits '{mapping.get('sbml_species')}' from default '{default.get('name')}' "
+                        f"model '{parent.findtext('sbml_filename')}'. Retain the child's override or use a model-free default.")
+
     def validate(self, project_dir=None, check_files=False, check_solver=False):
         """Return mapping/configuration issues; optionally inspect/load SBML.
 

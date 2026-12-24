@@ -51,6 +51,7 @@ nav:
   - API Reference: api_reference.md
   - Advanced Features: AdvancedFeatures.md
   - SBML and RoadRunner: SBML.md
+  - ODE Example: ode-energy-equivalence.md
   - Handwritten API: API.md
   - Contributing: contributing.md
 
