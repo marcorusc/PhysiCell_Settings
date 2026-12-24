@@ -90,8 +90,8 @@ formerly in the separate `cell_rules_csv.py` helper:
 - `get_signal_by_name(name)` / `get_behavior_by_name(name)` – look up by name
 - `print_available_signals()` / `print_available_behaviors()` / `print_context()` / `print_rules()`
 
-Context awareness ensures that generated rules only reference entities
-present in the configuration.
+Context awareness reports unrecognized names as warnings. Custom names remain
+allowed; inspect the diagnostics returned by `validate_rules()`.
 
 ## PhysiBoSS Integration
 
@@ -134,7 +134,9 @@ reloaded = PhysiCellConfig.from_xml('settings.xml')
 
 `physicell_config/modules/initial_conditions.py`
 
-Methods allow direct placement of cells or reading from CSV:
+The CSV reference is supported by stock PhysiCell. Geometry helpers below emit
+custom XML and require project-specific runtime code; they do not generate a
+CSV placement file automatically:
 
 - `add_cell_cluster(cell_type, x, y, z=0.0, radius=100.0, num_cells=100)`
 - `add_single_cell(cell_type, x, y, z=0.0)`

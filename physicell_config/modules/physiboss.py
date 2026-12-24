@@ -3,6 +3,7 @@
 from typing import Dict, Any, List, Optional, Union
 import xml.etree.ElementTree as ET
 import math
+from copy import deepcopy
 from .base import BaseModule
 
 
@@ -36,18 +37,22 @@ class PhysiBoSSModule(BaseModule):
     # HELPER METHODS
     # ============================================================================
     
-    def _get_cell_type(self, cell_type_name: str) -> Dict[str, Any]:
+    def _get_cell_type(self, cell_type_name: str, allow_other: bool = False) -> Dict[str, Any]:
         """Get cell type data from the cell types module."""
         if cell_type_name not in self._config.cell_types.cell_types:
             raise ValueError(f"Cell type '{cell_type_name}' not found")
-        return self._config.cell_types.cell_types[cell_type_name]
+        cell = self._config.cell_types.cell_types[cell_type_name]
+        model = cell['phenotype'].get('intracellular', {})
+        if model.get('type', 'maboss') != 'maboss' and not allow_other:
+            raise ValueError(f"Cell '{cell_type_name}' uses a different intracellular backend")
+        return cell
     
     # ============================================================================
     # PER-CELL-TYPE INTRACELLULAR FUNCTIONALITY
     # ============================================================================
     
     def add_intracellular_model(self, cell_type_name: str, model_type: str = 'maboss', 
-                               bnd_filename: str = '', cfg_filename: str = '') -> None:
+                               bnd_filename: str = '', cfg_filename: str = '', replace: bool = False) -> None:
         """Add intracellular model to a cell type.
         
         Parameters
@@ -61,7 +66,11 @@ class PhysiBoSSModule(BaseModule):
         cfg_filename : str
             Configuration file name
         """
-        cell_type = self._get_cell_type(cell_type_name)
+        if model_type != 'maboss':
+            raise ValueError('PhysiBoSS supports maboss; use config.roadrunner for SBML models')
+        cell_type = self._get_cell_type(cell_type_name, allow_other=replace)
+        if 'intracellular' in cell_type['phenotype'] and not replace:
+            raise ValueError('An intracellular model is already configured; use replace=True')
         
         cell_type['phenotype']['intracellular'] = {
             'type': model_type,
@@ -277,6 +286,9 @@ class PhysiBoSSModule(BaseModule):
             return  # No intracellular model for this cell type
         
         intracellular = cell_type['phenotype']['intracellular']
+        if 'raw_xml' in intracellular:
+            parent_elem.append(deepcopy(intracellular['raw_xml']))
+            return
         intracellular_elem = self._create_element(parent_elem, "intracellular")
         intracellular_elem.set("type", intracellular.get('type', 'maboss'))
         
@@ -394,7 +406,7 @@ class PhysiBoSSModule(BaseModule):
         # intracellular sub-element inside its phenotype.
         for cell_def in xml_element.findall('cell_definition'):
             phenotype = cell_def.find('phenotype')
-            if phenotype is not None and phenotype.find('intracellular') is not None:
+            if phenotype is not None and phenotype.find("intracellular[@type='maboss']") is not None:
                 self.enabled = True
                 return
 
@@ -408,8 +420,8 @@ class PhysiBoSSModule(BaseModule):
             cell_types = self._config.cell_types.get_cell_types()
             for cell_name, cell_data in cell_types.items():
                 phenotype = cell_data.get('phenotype', {})
-                if 'intracellular' in phenotype:
+                if phenotype.get('intracellular', {}).get('type') == 'maboss':
                     return True
         
-        # Fallback to manual enabled flag
-        return self.enabled 
+        # A stale manual flag must not classify another backend as PhysiBoSS.
+        return False

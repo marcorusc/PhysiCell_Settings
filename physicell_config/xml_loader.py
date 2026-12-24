@@ -44,6 +44,27 @@ class XMLLoader:
         self.merge = merge
         self.logger = logging.getLogger(f"{__name__}.{self.__class__.__name__}")
     
+    @staticmethod
+    def source_order_warnings(root):
+        """Warn about native document-order hazards without changing Python resolution."""
+        cells = root.findall('./cell_definitions/cell_definition')
+        positions = {cell.get('name'): index for index, cell in enumerate(cells)}
+        warnings = []
+        for index, cell in enumerate(cells):
+            parent = cell.get('parent_type')
+            if parent in positions and positions[parent] > index:
+                warnings.append(
+                    f"Cell '{cell.get('name')}' in source XML references parent '{parent}' declared later. "
+                    'PhysiCell 1.14.2 loads in document order and can fall back to the native default. '
+                    'Place the parent first or use the flattened Python export.')
+        if cells and all(cell.get('name') != 'default' and cell.get('ID') is not None
+                         and int(cell.get('ID')) > 0 for cell in cells):
+            warnings.append(
+                'The source XML has no explicit native default (name default or ID 0). '
+                'PhysiCell retains a pre-existing default cell, which can shift interaction indices. '
+                'Define the intended default explicitly; numeric IDs were preserved.')
+        return warnings
+
     def validate_physicell_xml(self, xml_file_path: Union[str, Path]) -> Tuple[bool, str]:
         """
         Validate that an XML file is a valid PhysiCell configuration file.
