@@ -125,13 +125,14 @@ class SubstrateModule(BaseModule):
             dependencies = [
                 ('motility.chemotaxis.substrate', basic.get('enabled') and basic.get('substrate') == name),
                 ('motility.advanced_chemotaxis', advanced.get('enabled') and name in advanced.get('chemotactic_sensitivities', {})),
-                ('intracellular.maps', any(item.get('PC_substrate') == name for item in maps)),
+                ('intracellular.maps', any(item.get('PC_substrate') == name or item.get('PC_phenotype') in {prefix + name for prefix in ('ssr_', 'ssd_', 'ser_', 'sur_')} for item in maps)),
                 ('intracellular.mapping.outputs', any(item.get('physicell_name') in behaviors for item in outputs)),
                 ('intracellular.mapping.inputs', any(item.get('physicell_name') in signals for item in inputs)),
             ]
             for field, referenced in dependencies:
                 if referenced:
                     raise ValueError(f"Substrate '{name}' is referenced by cell '{cell_name}' field {field}")
+
         for rule in self._config.cell_rules.rules:
             for field, aliases in (('signal', signals), ('behavior', behaviors)):
                 if rule[field] in aliases:

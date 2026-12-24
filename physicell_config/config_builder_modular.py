@@ -37,6 +37,8 @@ from .modules.substrates import SubstrateModule
 from .modules.cell_types import CellTypeModule
 from .modules.cell_rules import CellRulesModule
 from .modules.physiboss import PhysiBoSSModule
+from .modules.roadrunner import RoadRunnerModule
+from .modules.intracellular import IntracellularModule
 from .modules.options import OptionsModule
 from .modules.initial_conditions import InitialConditionsModule
 from .modules.save_options import SaveOptionsModule
@@ -59,6 +61,8 @@ class PhysiCellConfig:
         self.cell_types = CellTypeModule(self)
         self.cell_rules = CellRulesModule(self)
         self.physiboss = PhysiBoSSModule(self)
+        self.roadrunner = RoadRunnerModule(self)
+        self.intracellular = IntracellularModule(self)
         self.options = OptionsModule(self)
         self.initial_conditions = InitialConditionsModule(self)
         self.save_options = SaveOptionsModule(self)
@@ -81,6 +85,8 @@ class PhysiCellConfig:
     def set_xml_order(self, order: List[str]) -> None:
         """Set the order of top-level XML elements."""
         self.xml_order = order
+
+
     
     @classmethod
     def from_xml(cls, filename: Union[str, Path]) -> 'PhysiCellConfig':
@@ -317,7 +323,7 @@ class PhysiCellConfig:
         return self.copy()._generate_xml()
 
     def _generate_xml(self) -> str:
-        """Generate the complete XML configuration."""
+        """Normalize an isolated configuration and serialize it."""
         # Ensure default substrate exists if no substrates are defined
         self._add_default_substrate_if_needed()
         
@@ -409,6 +415,8 @@ class PhysiCellConfig:
             'num_rules': len(self.cell_rules.get_rules()),
             'num_rulesets': len(self.cell_rules.get_rulesets()),
             'physiboss_enabled': self.physiboss.is_enabled(),
+            'roadrunner_enabled': 'roadrunner' in self.intracellular.get_backends().values(),
+            'intracellular_backends': self.intracellular.get_backends(),
             'initial_conditions': len(self.initial_conditions.get_conditions()),
             'options': self.options.get_options(),
             'save_options': self.save_options.get_save_options()
@@ -516,7 +524,10 @@ class PhysiCellConfig:
                             validator(settings[field], field)
                         except ValueError as exc:
                             issues.append(f"PhysiBoSS cell '{name}': {exc}")
+            elif model and model.get('type') != 'roadrunner':
+                issues.append(f"Cell '{name}' uses unsupported intracellular backend '{model.get('type')}'; XML is preserved")
         issues.extend(self.cell_rules.validate_rules())
+        issues.extend(self.roadrunner.validate())
         return issues
 
 

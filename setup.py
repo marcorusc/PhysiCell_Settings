@@ -48,6 +48,7 @@ setup(
             "mkdocs-material",
             "mkdocstrings[python]",
         ],
+        "sbml": ["libroadrunner>=2.8"],
     },
     entry_points={
         "console_scripts": [

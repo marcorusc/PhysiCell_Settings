@@ -85,6 +85,18 @@ Auto-generated from source docstrings. For narrative usage examples see
     options:
       heading_level: 4
 
+### RoadRunnerModule
+
+::: physicell_config.modules.roadrunner.RoadRunnerModule
+    options:
+      heading_level: 4
+
+### SBML asset helpers
+
+::: physicell_config.sbml
+    options:
+      heading_level: 4
+
 ---
 
 ### BaseModule
